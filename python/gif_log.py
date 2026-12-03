@@ -56,7 +56,7 @@ S = {}                       # the settings of this run (read_settings)
 # ------------------------------------------------------------------ settings
 DEFAULTS = {'title': 'GIF Log', 'examples': 'none', 'games': 'none', 'seconds': '15', 'fps': '15', 'width': '480',
             'jobs': '2', 'timeout': '900', 'renderer': 'gpu', 'example_play': 'play', 'game_play': 'survey',
-            'load_cap': '1800', 'seed': '1', 'output': 'GIF_LOG'}
+            'load_cap': '1800', 'seed': '1', 'output': 'GIF_LOG', 'tools': 'none'}
 NUMBERS = {'seconds': float, 'fps': int, 'width': int, 'jobs': int, 'timeout': int, 'load_cap': int, 'seed': int}
 
 
@@ -292,7 +292,67 @@ def survey_keys(i):
     return k
 
 
-def one_game(name, seconds, fps, width):
+# ------------------------------------------------------------------ tools: a recipe each (recipes/<Name>.txt)
+RECIPES = os.path.join(HERE, 'recipes')
+PROJECTS = os.path.expanduser('~/projects')
+KEYNAMES = {'left': 65361, 'up': 65362, 'right': 65363, 'down': 65364, 'return': 65293, 'enter': 65293,
+            'space': 32, 'escape': 65307, 'tab': 65289, 'backspace': 65288, 'plus': ord('+'), 'minus': ord('-')}
+
+
+def all_tools():
+    return sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(RECIPES, '*.txt'))
+                  if not os.path.basename(p).startswith(('_', 'TOOLS')))
+
+
+def key_code(k):
+    k = k.strip()
+    if k.lower() in KEYNAMES:
+        return KEYNAMES[k.lower()]
+    if len(k) == 1:
+        return ord(k.lower())
+    raise SystemExit('recipe: unknown key %r (a letter, a digit, or %s)' % (k, ', '.join(KEYNAMES)))
+
+
+def read_recipe(name):
+    """recipes/<name>.txt: file:, seconds:, and play: lines (frame of the recording, then what):
+         play: 0 hold Left 90      a key held for 90 frames (a tap: 4 frames)
+         play: 200 click 360 270   a click there (the window is 720 x 540)
+         play: 260 move 100 100    the mouse goes there
+         play: 300 type hello      typed, a key a frame
+       check: an xTalk expression read at the end (the tool's own state), kept in timings.jsonl and on the page"""
+    path = os.path.join(RECIPES, name + '.txt')
+    d = {'name': name, 'holds': [], 'clicks': {}, 'moves': {}, 'types': {}, 'seconds': None}
+    for n, line in enumerate(open(path, encoding='utf-8'), 1):
+        line = line.split('#', 1)[0].rstrip()
+        if not line.strip():
+            continue
+        k, _, v = line.partition(':')
+        k, v = k.strip().lower(), v.strip()
+        if k == 'file':
+            d['file'] = v if os.path.isabs(v) else os.path.join(PROJECTS, v)
+        elif k == 'seconds':
+            d['seconds'] = float(v)
+        elif k in ('title', 'what', 'check'):
+            d[k] = v
+        elif k == 'play':
+            w = v.split()
+            at, what = int(w[0]), w[1].lower()
+            if what == 'hold':
+                d['holds'].append((at, at + int(w[3]) if len(w) > 3 else at + 4, key_code(w[2])))
+            elif what in ('click', 'move'):
+                d[what + 's'][at] = (int(w[2]), int(w[3]))
+            elif what == 'type':
+                d['types'][at] = v.split(None, 2)[2] if len(w) > 2 else ''
+            else:
+                raise SystemExit('%s line %d: play: <frame> hold|click|move|type ...' % (path, n))
+        else:
+            raise SystemExit('%s line %d: unknown key %r (title, what, file, seconds, check, play)' % (path, n, k))
+    if not os.path.isfile(d.get('file', '')):
+        raise SystemExit('%s: file not found: %s' % (path, d.get('file')))
+    return d
+
+
+def one_game(name, seconds, fps, width, recipe=None):
     import random
     import bench_xt3d as B
     from xt3d_game_check import make_stack, HOST
@@ -319,11 +379,18 @@ def one_game(name, seconds, fps, width):
     v = View(rt, hidden=True)
     rt.open()
     card = rt.default_stack.children[0]
-    r = {'kind': 'game', 'name': name, 'category': 'games', 'renderer': renderer()}
+    r = {'kind': 'tool' if recipe else 'game', 'name': name, 'category': 'tools' if recipe else 'games',
+         'renderer': renderer()}
+    mouse = (w // 2, h // 2)
+    if recipe and recipe['seconds']:
+        seconds = recipe['seconds']
     every = max(1, round(60 / fps))
-    gif = Gif(os.path.join(OUT, 'games', name + '.gif'), round(60 / every), width)
+    gif = Gif(os.path.join(OUT, 'tools' if recipe else 'games', name + '.gif'), round(60 / every), width)
     try:
-        rt.message(card, 'xbPlayGame', [name])
+        if recipe:
+            rt.message(card, 'xbPlayFile', [recipe['file'], name])
+        else:
+            rt.message(card, 'xbPlayGame', [name])
     except Exception as e:                                # noqa: BLE001
         r['crash'] = '%s: %s' % (type(e).__name__, e)
     r['start_s'] = round(time.perf_counter() - T_PROC, 2)
@@ -344,15 +411,26 @@ def one_game(name, seconds, fps, width):
                             rt.type_char(ch)
 
             else:
-                now = survey_keys(rec) if S['game_play'] == 'survey' else []
+                if recipe:
+                    now = [c for a, b, c in recipe['holds'] if a <= rec < b]
+                    for ch in recipe['types'].get(rec, ''):
+                        rt.type_char(ch)
+                    mouse = recipe['moves'].get(rec, mouse)
+                else:
+                    now = survey_keys(rec) if S['game_play'] == 'survey' else []
             for c in now:
                 if c not in held:
                     rt.raw_key(c)
             held = now
             rt.test_keys = list(now)
             rt.held_codes, rt.keys_down, rt.buttons_down = list(now), set(), set()
-            rt.mouse_move(w // 2, h // 2)
-            if state == 'play' and rec % 90 == 45 and S['game_play'] == 'survey':
+            if recipe and state == 'play' and rec in recipe['clicks']:
+                mouse = recipe['clicks'][rec]
+                rt.mouse_move(*mouse)
+                rt.mouse_down(mouse[0], mouse[1], 1)
+                rt.mouse_up(mouse[0], mouse[1], 1)
+            rt.mouse_move(*mouse)
+            if state == 'play' and rec % 90 == 45 and S['game_play'] == 'survey' and not recipe:
                 rt.mouse_down(w // 2, h // 2, 1)
                 rt.mouse_up(w // 2, h // 2, 1)
             t = time.perf_counter()
@@ -397,6 +475,11 @@ def one_game(name, seconds, fps, width):
     except Exception as e:                                # noqa: BLE001
         r['crash'] = '%s: %s' % (type(e).__name__, e)
     finally:
+        if recipe and recipe.get('check'):
+            try:
+                r['check'] = str(rt.eval(recipe['check']))[:300]
+            except Exception as e:                        # noqa: BLE001
+                r['check'] = 'check failed: %s' % e
         size = gif.close()
         try:
             rt.message(card, 'xbStopGame')
@@ -489,7 +572,7 @@ def line_of(d):
     if d.get('crash') and not d.get('gif'):
         return 'NO GIF: ' + d['crash'][:120]
     s = 'start %.1fs' % d.get('start_s', 0)
-    if d['kind'] == 'game':
+    if d['kind'] in ('game', 'tool'):
         s += ', plays after %d frames (%.1fs here)' % (d.get('load_frames', 0), d.get('load_s', 0))
         if d.get('never_seemed_to_play'):
             s += ' NEVER SEEMED TO PLAY'
@@ -507,8 +590,8 @@ def page():
         return
     groups = {}
     for d in rows.values():
-        groups.setdefault('games' if d['kind'] == 'game' else d.get('category', '?'), []).append(d)
-    order = sorted(groups, key=lambda g: (g == 'games', g))
+        groups.setdefault(d.get('category', '?'), []).append(d)
+    order = sorted(groups, key=lambda g: (g in ('games', 'tools'), g == 'tools', g))
     import html
     E = html.escape
     out = ['<!DOCTYPE html><html><head><meta charset="utf-8"><title>%s</title><style>' % E(S['title']),
@@ -531,7 +614,7 @@ def page():
                 '<div class="bad">no GIF: %s</div>' % E(d.get('crash', '?')[:200])
             slow = d.get('ms_median', 0) > 16.7
             st = 'start %.1f s' % d.get('start_s', 0)
-            if d['kind'] == 'game':
+            if d['kind'] in ('game', 'tool'):
                 st += ' &middot; plays after %.1f s of game time' % (d.get('load_frames', 0) / 60.0)
                 if d.get('never_seemed_to_play'):
                     st += ' <span class="bad">(never seemed to play)</span>'
@@ -539,6 +622,8 @@ def page():
             if d.get('errors'):
                 st += ' &middot; <span class="bad" title="%s">%d script errors</span>' % (
                     E(d.get('first_error', '')), d['errors'])
+            if d.get('check'):
+                st += '<br>at the end: %s' % E(d['check'])
             out.append('<div class="c"><div class="n">%s</div>%s<div class="s">%s</div></div>' % (E(title), img, st))
         out.append('</div>')
     out.append('</body></html>')
@@ -565,7 +650,7 @@ def timings_md(rows, order, groups):
             total_hand += hand
             note = d.get('crash', '') or ('never seemed to play' if d.get('never_seemed_to_play') else '')
             L.append('| %s | %.1f | %s | %.1f | %d | %.0f | %s |' % (
-                d['name'], d.get('start_s', 0), '%.1f' % after if d['kind'] == 'game' else '-', d.get('ms_median', 0),
+                d['name'], d.get('start_s', 0), '%.1f' % after if d['kind'] in ('game', 'tool') else '-', d.get('ms_median', 0),
                 d.get('errors', 0), d.get('gif_bytes', 0) / 1024, note[:80].replace('|', '/')))
         L.append('')
     L += ['## By hand', '', 'Each item: its start + load + 15 s recorded + about 10 s to start and save a recording.',
@@ -584,7 +669,10 @@ def items_of():
     for n in ga:
         if n not in known:
             raise SystemExit('no game called %r (Vibecode3D_Play_%s.livecodescript) in %s' % (n, n, GAMES))
-    return [('example', n) for n in ex] + [('game', n) for n in ga]
+    to = names_of(S['tools'], all_tools)
+    for n in to:
+        read_recipe(n)                                    # a missing recipe or file stops the run here
+    return [('example', n) for n in ex] + [('game', n) for n in ga] + [('tool', n) for n in to]
 
 
 def list_logs():
@@ -617,7 +705,7 @@ def main(a):
         if kind == 'example':
             d = one_example(name, S['seconds'], S['fps'], S['width'], S['example_play'] == 'still')
         else:
-            d = one_game(name, S['seconds'], S['fps'], S['width'])
+            d = one_game(name, S['seconds'], S['fps'], S['width'], read_recipe(name) if kind == 'tool' else None)
         print(json.dumps(d), flush=True)
         os._exit(0)                                       # raylib/imgui teardown can hang a hidden process
     if not a or a[0] in ('-h', '--help'):

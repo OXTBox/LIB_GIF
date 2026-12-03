@@ -18,9 +18,9 @@ that kind of visual history collecting and ordering."
 - `GIF_LOG_12_02_2026-0001`: the first full gallery made by the GIF Log maker (the owner ran it, 19:23 to 19:48):
   227 raylib examples in 8 categories (core 49, shapes 45, shaders 36, textures 33, models 32, text 17, audio 11,
   others 4) + 67 games; 294 GIFs, 423 MB, all on one page.
-- The first gallery (x1-21, made before seeds were fixed) is still in `xtalk_py/run_files/gif_gallery`, the same
-  294 items, 422 MB. **Waits for his word**: delete it, or keep it as the keepsake of the first run.
-- Tools: none recorded yet. The recorder plays games and raylib examples only.
+- The first gallery (x1-21, made before seeds were fixed): deleted on his word.
+- Tools: VectorMap recorded from its recipe (`settings/tools.txt`, log `GIF_TOOLS_...`). Vibecode3D cards record
+  now; plain stacks (Project Map, Tube...) need the stack recorder (rest of f1-08).
 
 ## The steps
 
@@ -49,6 +49,9 @@ press a key), and how long to record.
   On Git or Not, HOWTO, BitEditor, iGame3D XT editor, City Editor, LIB_FACE Studio, Emitters editor (SPELL SPLAT),
   Sound editor / AUDIO window, Comfy Games, Unicode picker, xt3d bench. The list goes in `recipes/TOOLS.txt`; he
   adds or removes lines.
+- Recipe format (done 2 Dec, `python/gif_log.py read_recipe`): `file:`, `seconds:`, `check:` (an xTalk
+  expression read at the end, shown under the GIF: proof the play really did something), and `play:` lines
+  (`<frame> hold KEY FRAMES | click X Y | move X Y | type TEXT`).
 - How: the tools are xTalk stacks, so they run hidden in the Python engine the same way the games do (the xtpy
   tools: open, click, key, type), and the recorder takes the picture each frame. Where the Python engine does not
   draw a tool well enough yet, the GIF says so, and that is a finding for the Python review (x1-20) rather than a
@@ -88,7 +91,8 @@ Date (the history), "his favourites" (a star in picks.txt), and "best of" pages 
 | f1-10 | Step 4 history page + keeping only GIFs that changed | 90 min |
 | f1-11 | Step 5 picks + publish (smaller copies, credits, size report) | 120 min |
 
-## Questions for him
-1. The old x1-21 gallery in xtalk_py/run_files (422 MB, the same items): delete it, or keep it as a keepsake?
-2. The style list above: add or remove any before I draft the tags?
-3. Tools list in step 3: is it complete, and which five first?
+## His answers (2 Dec 2026, late night)
+1. The old x1-21 gallery: "delete that": deleted.
+2. The style list: "that list should do the trick".
+3. Tools first: "VectorMap": recipe `recipes/VectorMap.txt`, recorded (log GIF_TOOLS_12_02_2026-0001). The list
+   is `recipes/TOOLS.txt`.

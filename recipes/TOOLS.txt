@@ -1,0 +1,19 @@
+# The tools we have and use: each gets a recipe (recipes/<Name>.txt) and is recorded (owner 2 Dec 2026: "tools
+# we have and use will be a required recording action"; this list "should do the trick"; VectorMap first).
+# Done = a recipe exists. Vibecode3D cards (like VectorMap) record now; plain stacks need the stack recorder (f1-08).
+VectorMap            done   LIB_DEV/VectorMap (Vibecode3D card)
+Vibecode3D Library   -      the launcher
+Game Player          -      LIB_DEV Game Player
+Project Map          -      LIB_DEV/ProjectMap
+Priority Tube        -      LIB_DEV/PriorityTube
+On Git or Not        -      LIB_DEV/OnGitOrNot
+HOWTO                -      LIB_HOWTO
+BitEditor            -      LIB_BIT/editor
+iGame3D XT           -      LIB_EDITOR/iGame3D_XT
+City Editor          -      LIB_CITY
+Face Studio          -      LIB_FACE
+Emitters editor      -      LIB_EMITTERS (SPELL SPLAT)
+Sound editor         -      LIB_AUDIO / AUDIO window
+Comfy Games          -      LIB_COMFY
+Unicode picker       -      LIB_UNICODE
+xt3d bench           -      xt3D_Raylib_Livecode_Bridge/testbench

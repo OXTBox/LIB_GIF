@@ -101,7 +101,8 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
   `gif_log.py list` shows the logs; `gif_log.py page GIF_LOG_...` makes a page again.
 - **Settings** (`settings/*.txt`, every key explained in `giant_gallery.txt`): output name; title; which examples and games
   (all, none, or names); seconds; frames a second; width; the play (examples: play/still, games:
-  survey/still: a choice of our built-in plays, not a script you write); answers for games that ask questions first (Thrmnlra); load cap; seed; jobs; timeout; renderer.
+  survey/still: a choice of our built-in plays); tools (`tools: VectorMap` or all: each tool plays from
+  its own recipe in `recipes/`, a written list of keys and clicks with a `check:` of its state at the end); answers for games that ask questions first (Thrmnlra); load cap; seed; jobs; timeout; renderer.
 - **Output**: `GIF_LOGS/<output>_<MM_DD_YYYY>-NNNN/` (`GIF_LOG` for galleries, `GIF_CHECK` for the check;
   NNNN counts up over the logs of that name): `settings.txt` as used,
   `examples/<category>/<name>.gif`, `games/<name>.gif`, `timings.jsonl`, `index.html`, `TIMINGS.md`, `DONE`.

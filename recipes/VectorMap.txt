@@ -1,0 +1,21 @@
+# VectorMap: the LIB_ARRAY as a 3D neon city (LIB_VectorMap; his first tool to record, 2 Dec 2026)
+title: VectorMap
+what: one day's work as a city: a block a repo, a building a branch
+file: LIB_DEV/VectorMap/Vibecode3D_Play_VectorMap.livecodescript
+seconds: 20
+check: VMap.State()
+
+# the play: <frame of the recording (60 a second)> hold KEY FRAMES | click X Y | move X Y | type TEXT
+# VectorMap's keys: arrows turn and tilt the camera, + and - zoom, V = next view (ISO, TOP, LOW), L = names
+play: 0 hold Left 120
+play: 150 hold Up 40
+play: 220 hold v 6
+play: 320 hold Right 120
+play: 470 hold v 6
+play: 560 hold v 6
+play: 640 click 360 300
+play: 760 hold Left 90
+play: 880 hold l 6
+play: 960 hold plus 60
+# the end state (checked 2 Dec): view 1 (ISO, after V three times), names true (they start hidden), pick 13,
+# yaw -0.88 (turned after the last V), zoom 0.24 (from 0.62)
