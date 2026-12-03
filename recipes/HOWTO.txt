@@ -1,0 +1,16 @@
+# HOWTO: the step tutorials strip (LIB_HOWTO/livecode; an ordinary stack; its game windows are not opened)
+title: HOWTO
+what: the step tutorials: topics and steps picked, the words and the code of each step, step > and < step
+stack: LIB_HOWTO/livecode/HOWTO.oxtstack
+seconds: 15
+check: the hilitedLines of fld "Topics" & " / " & the hilitedLines of fld "Steps"
+
+# the window is 1500 x 360: Topics at 8..238, Steps at 246..486 (from y 30); Run this step is not pressed
+play: 30 click 120 42
+play: 150 click 360 42
+play: 270 click control "Next"
+play: 360 click control "Next"
+play: 450 click control "Next"
+play: 540 click 120 80
+play: 660 click 360 60
+play: 780 click control "Prev"

@@ -1,0 +1,15 @@
+# On Git or Not: every LIB, on GitHub or not (LIB_DEV/OnGitOrNot; an ordinary stack, Project Map's board)
+title: On Git or Not
+what: the board of what is on GitHub and what is not: the wheel zooms, a drag pans, F fits, B the blockers
+stack: LIB_DEV/OnGitOrNot/OnGitOrNot.oxtstack
+seconds: 15
+check: the number of controls of this card
+
+# the window is 1500 x 900, like Project Map
+play: 30 wheel 600 400 2
+play: 120 drag 1100 400 800 450 60
+play: 260 wheel 600 400 -3
+play: 360 hold f 4
+play: 480 hold b 4
+play: 620 hold b 4
+play: 700 hold 0 4

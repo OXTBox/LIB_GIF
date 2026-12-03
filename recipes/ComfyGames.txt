@@ -1,0 +1,16 @@
+# Comfy Games: the games made in ComfyUI (LIB_COMFY/Player; an ordinary stack)
+title: Comfy Games
+what: the ComfyUI-made games by genre: genres and games picked, sorted, a game rated
+stack: LIB_COMFY/Player/ComfyGames.livecode
+seconds: 15
+check: fld "Title" & " | " & fld "StarWords"
+
+# the window is 960 x 600: Genres at 16..176, Games at 184..456 (from y 72); Make and Open in ComfyUI are not pressed
+play: 30 click 90 82
+play: 120 click 300 82
+play: 240 click 300 118
+play: 360 click button "SortName"
+play: 450 click button "SortNewest"
+play: 540 click 90 118
+play: 630 click 300 82
+play: 720 click button "Star4"

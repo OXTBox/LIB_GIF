@@ -1,0 +1,20 @@
+# Face Studio: every way to make a face (LIB_FACE/face_studio.livecodescript; a script-only stack)
+title: Face Studio
+what: faces in every look: the Maker (random faces, expressions), looks picked by number, then Things
+stack: LIB_FACE/face_studio.livecodescript
+seconds: 15
+check: the number of controls of this card
+
+# the window is 1200 x 720; source buttons Src_<name> (Library, Maker, Depth, Things, Presets); keys: R random (Maker, Things), 1-9 and 0 pick a look, Left / Right the expression
+play: 10 click button "Src_Maker"
+play: 40 hold r 4
+play: 120 hold 2 4
+play: 200 hold Right 4
+play: 280 hold Right 4
+play: 360 hold r 4
+play: 440 hold 5 4
+play: 520 click button "Src_Things"
+play: 600 hold r 4
+play: 680 hold Right 4
+play: 760 hold 7 4
+play: 840 hold r 4

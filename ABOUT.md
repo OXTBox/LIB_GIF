@@ -104,7 +104,9 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
   survey/still: a choice of our built-in plays); tools (`tools: VectorMap` or all: each tool plays from
   its own recipe in `recipes/`, a written list of keys and clicks with a `check:` of its state at the end; a Vibecode3D card is `file:`, an ordinary stack (Project Map, Priority Tube) is `stack:`: harvested
   fresh each run with lcmcp, opened hidden, its own files read for real while its writes stay in the log's
-  `_work`; drags, the wheel, right clicks, Shift, clicks on a control by name, and its popup menus are recorded); answers for games that ask questions first (Thrmnlra); load cap; seed; jobs; timeout; renderer.
+  `_work`; drags, the wheel, right clicks, Shift, clicks on a control by name, its popup menus and its
+  `wait` loops (a drag that runs while the mouse is down) are recorded; `engine:` = where the program "is
+  installed", `args:` = its command line; a stack that sizes itself gets a new hidden window at its size, ISSUES 0047); answers for games that ask questions first (Thrmnlra); load cap; seed; jobs; timeout; renderer.
 - **Output**: `GIF_LOGS/<output>_<MM_DD_YYYY>-NNNN/` (`GIF_LOG` for galleries, `GIF_CHECK` for the check;
   NNNN counts up over the logs of that name): `settings.txt` as used,
   `examples/<category>/<name>.gif`, `games/<name>.gif`, `timings.jsonl`, `index.html`, `TIMINGS.md`, `DONE`.

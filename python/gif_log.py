@@ -328,6 +328,9 @@ def read_recipe(name):
          play: 500 down 100 100 / up 120 100  the mouse pressed / let go there
          play: 600 wheel 300 200 2    the wheel turned there (2 notches up; -2 down)
          play: 700 right 300 200      a right click there
+       args: the stack's command line ($1 $2 ...; words), e.g. a game's name for the Game Player
+       engine: specialFolderPath("engine"), where the program "is installed" (default: the stack file's folder,
+               as in the IDE), e.g. V:/Program Files (x86)/Vibecode3D for the Library's installed games
        settle: frames a stack runs before the recording (default 30: it opens, sizes itself, draws)
        menu: frames a popup menu the stack shows stays open in the recording (default 60), then it closes with no
              pick; play lines in those frames are skipped (the handler that showed it waits, as in LiveCode)
@@ -347,7 +350,7 @@ def read_recipe(name):
             d['seconds'] = float(v)
         elif k in ('settle', 'menu'):
             d[k] = int(v)
-        elif k in ('title', 'what', 'check'):
+        elif k in ('title', 'what', 'check', 'engine', 'args'):
             d[k] = v
         elif k == 'play':
             w = v.split()
@@ -388,6 +391,17 @@ def read_recipe(name):
 
 
 # ------------------------------------------------------------------ plain stacks (stack: recipes)
+def check_eval(rt, expr):
+    """a recipe's check: the expression as the card's script sees it, every global visible (as xtpy's eval)"""
+    from xtalk.interp import Frame
+    from xtalk.stack.runtime import ObjInterp
+    o = rt.default_stack.current
+    c = rt.ctx.get(id(o)) or ObjInterp(rt, o)
+    fr = Frame([])
+    fr.globals.update(rt.G.keys())
+    return str(c.eval(expr, fr))[:300]
+
+
 def harvest_folder(name):
     return os.path.join(OUT, '_work', 'harvest_' + name)
 
@@ -457,10 +471,13 @@ def one_stack(name, fps, width, recipe):
     files = os.path.join(OUT, '_work', 'files_' + name)
     shutil.rmtree(files, ignore_errors=True)
     os.makedirs(files)
+    interp.ARGS[:] = recipe.get('args', '').split()       # the command line ($1, $2 ...)
     rt = StackRuntime(folder, files_dir=files, real_folders=True)
     if real:
         rt.harvest.main.filename = real                   # the stack finds its own folder (board.txt, items.txt)
     rt.start_programs = False                             # shell() and launch start nothing
+    rt.host.folders['engine'] = recipe.get('engine') or (os.path.dirname(src) if folder != src else
+                                                           os.path.dirname(str(real or '').replace('\\', '/')))
     clock = {'ms': B.START_MS}
 
     def test_clock():
@@ -473,8 +490,25 @@ def one_stack(name, fps, width, recipe):
     gif = Gif(os.path.join(OUT, 'tools', name + '.gif'), round(60 / every), width)
     rec_frames = int((recipe['seconds'] or S['seconds']) * 60)
     ms, lit = [], []
+    def remake_if_resized():
+        """a hidden window that changes size keeps drawing into its first size (nothing shows: Face Studio and the
+        energy editor size themselves in preOpenStack): a new hidden window at the stack's own size"""
+        nonlocal v
+        stk = rt.default_stack
+        try:
+            want = (int(stk.width), int(stk.height))
+        except (TypeError, ValueError):
+            return
+        if want[0] > 0 and want[1] > 0 and want != tuple(v.base_size[:2]) or want != (rl.get_screen_width(),
+                                                                                         rl.get_screen_height()):
+            v.close()
+            stk.size = list(want)
+            v = View(rt, hidden=True)
+            v.panel = False
+            r['window_remade'] = r.get('window_remade', 0) + 1
     try:
         rt.open()
+        remake_if_resized()
     except Exception as e:                                # noqa: BLE001
         r['crash'] = '%s: %s' % (type(e).__name__, e)
     r['start_s'] = round(time.perf_counter() - T_PROC, 2)
@@ -487,7 +521,7 @@ def one_stack(name, fps, width, recipe):
         drag_at[at + n + 1] = ('up', (x2, y2))
     held, down_on = [], None
     total = recipe['settle'] + rec_frames
-    st = {'i': 0, 'prev': None, 'changed': 0, 'menus': 0}
+    st = {'i': 0, 'prev': None, 'changed': 0, 'menus': 0, 'clicking': False}
 
     def draw_grab(tick):
         """one frame drawn (menus and dialogs too: the panel is off), grabbed when it is a GIF frame"""
@@ -529,12 +563,30 @@ def one_stack(name, fps, width, recipe):
             rt.pressed = None
         return None
     rt.on_menu = menu_shown
+
+    def waited(ms):
+        """`wait` inside a handler (a drag loop: repeat while the mouse is down ... wait 15 milliseconds): the time
+        is recorded, a drag in progress moves on and lets go where the play says; a click lets go at once"""
+        for _ in range(max(1, round(ms * 60 / 1000.0))):
+            if st['i'] >= total:
+                rt.button_down = False                    # the recording is over: let go, the handler ends
+                return
+            rec = st['i'] - recipe['settle']
+            step = drag_at.get(rec, ('',))
+            if step[0] in ('move', 'up'):
+                rt.mouse_move(*step[1])
+            if step[0] == 'up' or st['clicking']:
+                rt.button_down = False
+            draw_grab(False)
+    rt.on_wait = waited
     try:
         while st['i'] < total:
             i = st['i']
             rec = i - recipe['settle']                    # < 0: settling, not recorded, nothing played
             if 'crash' in r:
                 break
+            if rec == 0:
+                remake_if_resized()                       # sized itself while settling
             if rec >= 0:
                 now = [c for a, b, c in recipe['holds'] if a <= rec < b]
                 for c in now:
@@ -554,7 +606,11 @@ def one_stack(name, fps, width, recipe):
                         c = tuple(int(x) for x in rt.host.resolve(c).loc)
                     mouse = c
                     rt.mouse_move(*mouse)
-                    rt.click(mouse)
+                    st['clicking'] = True                 # a wait inside its mouseDown: the button is up already
+                    try:
+                        rt.click(mouse)
+                    finally:
+                        st['clicking'] = False
                 if rec in recipe['rights']:
                     mouse = recipe['rights'][rec]
                     rt.mouse_move(*mouse)
@@ -590,7 +646,7 @@ def one_stack(name, fps, width, recipe):
     finally:
         if recipe.get('check'):
             try:
-                r['check'] = str(rt.eval(recipe['check']))[:300]
+                r['check'] = check_eval(rt, recipe['check'])
             except Exception as e:                        # noqa: BLE001
                 r['check'] = 'check failed: %s' % e
         size = gif.close()
@@ -734,7 +790,7 @@ def one_game(name, seconds, fps, width, recipe=None):
     finally:
         if recipe and recipe.get('check'):
             try:
-                r['check'] = str(rt.eval(recipe['check']))[:300]
+                r['check'] = check_eval(rt, recipe['check'])
             except Exception as e:                        # noqa: BLE001
                 r['check'] = 'check failed: %s' % e
         size = gif.close()

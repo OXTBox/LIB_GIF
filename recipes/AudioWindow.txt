@@ -1,0 +1,10 @@
+# The AUDIO window (LIB_AUDIO/livecode/AUDIO.livecode, an ordinary stack). On its own it is a shell: a game fills
+# it through lib_audio, and the sound editor needs LIB_SFX (Windows only), so this records what the stack shows alone.
+title: AUDIO window
+what: the AUDIO window as its stack opens alone (the kit and the editor come with a game: not recorded here)
+stack: LIB_AUDIO/livecode/AUDIO.livecode
+seconds: 6
+check: fld "Title"
+
+play: 60 wheel 280 260 -3
+play: 200 wheel 280 260 3

@@ -1,0 +1,16 @@
+# Vibecode3D Library: the launcher of the installed games (LIB_PUBLIC/launcher; an ordinary stack)
+title: Vibecode3D Library
+what: the installed games: a few picked from the list (their details show), the filter menu, Verify Files
+stack: LIB_PUBLIC/launcher/Vibecode3D_Launcher.livecode
+engine: V:/Program Files (x86)/Vibecode3D
+seconds: 15
+check: fld "Title" & " | " & fld "Status"
+
+# the window is 960 x 600: the Games list at 16..300 x 84..560; Play and Show Folder are not pressed
+play: 30 click 150 96
+play: 150 click 150 132
+play: 270 click 150 168
+play: 390 wheel 150 300 -3
+play: 480 click 150 300
+play: 600 click button "Filter"
+play: 720 click button "Verify"

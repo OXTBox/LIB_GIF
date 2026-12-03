@@ -1,0 +1,19 @@
+# BitEditor: cell maps and bit glyphs (LIB_BIT/editor/BitEditor.livecode; an ordinary stack)
+title: BitEditor
+what: a map painted: glyphs picked, Floor and Blocks drawn with the mouse, the map tabs, the View menu
+stack: LIB_BIT/editor/BitEditor.livecode
+seconds: 15
+check: fld "Status"
+
+# the window is 1280 x 668: glyph list at 12..268 x 354..556, the map at about 296..772 x 165..630, 3D view right
+play: 30 click 150 400
+play: 90 click button "ToolFloor"
+play: 120 drag 320 200 700 500 60
+play: 260 click 150 430
+play: 300 drag 320 500 700 220 60
+play: 420 click button "ToolBlocks"
+play: 450 drag 340 300 640 300 40
+play: 540 click control "tab_Map_2"
+play: 620 click control "tab_Map_3"
+play: 700 click button "View"
+play: 820 click control "tab_Map_1"

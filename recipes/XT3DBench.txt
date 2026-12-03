@@ -1,0 +1,17 @@
+# xt3d bench: the raylib bridge's test bench (xt3D_Raylib_Livecode_Bridge/testbench; an ordinary stack, its
+# 3D view drawn by the Python twin of the xt3d bridge)
+title: xt3d bench
+what: the bench: the face model loaded, spin, grid, wires, solid, the camera reset
+stack: xt3D_Raylib_Livecode_Bridge/testbench/xt3d_Bench_LibMCP.livecode
+seconds: 15
+check: line 1 to 3 of fld "info"
+
+# the window is about 990 x 670: the 3D view at 0..720 x 0..540, buttons on the right
+play: 30 click button "faceBtn"
+play: 150 click button "spinChk"
+play: 300 click button "gridChk"
+play: 420 click button "wiresChk"
+play: 540 click button "solidChk"
+play: 660 click button "spinChk"
+play: 700 drag 360 270 480 300 40
+play: 800 click button "camBtn"

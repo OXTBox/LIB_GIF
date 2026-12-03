@@ -1,0 +1,20 @@
+# City Editor: a city from numbers (LIB_CITY/editor; a Vibecode3D card, played through the bench host)
+title: City Editor
+what: a sparse block city from a seed: filled in, a new seed, the views, zoom, the panel hidden
+file: LIB_CITY/editor/Vibecode3D_Play_CityEditor.livecodescript
+seconds: 20
+check: CityEd.State()
+
+# buttons by name (kButtons): CityGen, CityFill, CitySeed, CityView, CityHide; arrows turn and tilt, + - zoom, H panel
+play: 0 hold Left 90
+play: 120 click button "CityFill"
+play: 200 click button "CityFill"
+play: 280 hold Up 30
+play: 360 click button "CitySeed"
+play: 440 click button "CityGen"
+play: 520 click button "CityView"
+play: 620 click button "CityView"
+play: 700 hold plus 60
+play: 800 hold Right 120
+play: 950 hold h 4
+play: 1050 hold Left 100

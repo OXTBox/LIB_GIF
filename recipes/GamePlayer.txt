@@ -1,0 +1,21 @@
+# Game Player: one game in its own window (LIB_DEV/livecode/Renameable_Game_Player_Launcher.livecode, the stack
+# Game_Player.exe is built from; GAME_Browser starts it as Game_Player.exe <GameName>). Here: VectorToss.
+title: Game Player
+what: the Game Player opening a game by its name (VectorToss) in its own window, then playing it
+stack: LIB_DEV/livecode/Renameable_Game_Player_Launcher.livecode
+args: VectorToss
+settle: 240
+seconds: 15
+check: the short name of this stack
+
+# the game's window is 900 x 600; Return and Space past a title, then arrows, W, Space
+play: 0 hold Return 4
+play: 20 hold space 4
+play: 60 hold w 120
+play: 200 hold Left 60
+play: 300 hold Right 60
+play: 400 hold space 4
+play: 460 hold space 4
+play: 520 hold Up 60
+play: 620 hold space 4
+play: 700 hold Left 90

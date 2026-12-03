@@ -1,0 +1,19 @@
+# Energy editor (SPELL SPLAT): energy weapons (LIB_EMITTERS/energy_editor.livecodescript; a script-only stack)
+title: Emitters editor
+what: the energy weapons: powers picked by number and fired with Space (held: beams last, balls charge)
+stack: LIB_EMITTERS/energy_editor.livecodescript
+seconds: 15
+check: the number of controls of this card
+
+# the window is 1200 x 720 (the stage on top, 420 high); 1-9 pick a power, Space fires, a click on the stage fires there
+play: 30 hold space 6
+play: 120 hold 2 4
+play: 150 hold space 60
+play: 270 hold 3 4
+play: 300 hold space 6
+play: 400 click 800 200
+play: 480 hold 5 4
+play: 510 hold space 90
+play: 660 hold 7 4
+play: 690 hold space 6
+play: 780 click 400 250

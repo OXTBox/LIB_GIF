@@ -1,0 +1,18 @@
+# Unicode picker: the registry's characters, one meaning each (LIB_UNICODE/livecode/UnicodePicker.oxtstack)
+title: Unicode picker
+what: characters picked from the three tabs (entities, tools, marks), shown in three sizes
+stack: LIB_UNICODE/livecode/UnicodePicker.oxtstack
+seconds: 12
+check: fld "Info"
+
+# the window is 276 x 282: tabs TabEntity / TabTool / TabMark, characters C_1 ..., sizes SizeS / SizeM / SizeL
+play: 30 click button "C_1"
+play: 100 click button "C_4"
+play: 170 click button "SizeL"
+play: 240 click button "C_2"
+play: 310 click button "TabTool"
+play: 380 click button "C_3"
+play: 450 click button "SizeS"
+play: 520 click button "TabMark"
+play: 590 click button "C_5"
+play: 660 click button "SizeM"

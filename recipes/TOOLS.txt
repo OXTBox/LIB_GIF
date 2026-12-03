@@ -3,18 +3,18 @@
 # Done = a recipe exists. Vibecode3D cards use file: (like VectorMap); ordinary stacks use stack: (a fresh
 # harvest each run through lcmcp, so LiveCode must be there; reads are real, writes stay in the log's _work).
 VectorMap            done   LIB_DEV/VectorMap (Vibecode3D card)
-Vibecode3D Library   -      the launcher
-Game Player          -      LIB_DEV Game Player
+Vibecode3D Library   done   LIB_PUBLIC/launcher (stack; engine: the V: install, 54 titles)
+Game Player          done   LIB_DEV/livecode launcher (stack; args: VectorToss)
 Project Map          done   LIB_DEV/ProjectMap (stack)
 Priority Tube        done   LIB_DEV/PriorityTube (stack)
-On Git or Not        -      LIB_DEV/OnGitOrNot
-HOWTO                -      LIB_HOWTO
-BitEditor            -      LIB_BIT/editor
-iGame3D XT           -      LIB_EDITOR/iGame3D_XT
-City Editor          -      LIB_CITY
-Face Studio          -      LIB_FACE
-Emitters editor      -      LIB_EMITTERS (SPELL SPLAT)
-Sound editor         -      LIB_AUDIO / AUDIO window
-Comfy Games          -      LIB_COMFY
-Unicode picker       -      LIB_UNICODE
-xt3d bench           -      xt3D_Raylib_Livecode_Bridge/testbench
+On Git or Not        done   LIB_DEV/OnGitOrNot (stack)
+HOWTO                done   LIB_HOWTO (stack: the strip; its game windows are not opened)
+BitEditor            done   LIB_BIT/editor (stack; glyph pictures in the list not drawn: ISSUES 0049)
+iGame3D XT           done   LIB_EDITOR/iGame3D_XT (Vibecode3D card)
+City Editor          done   LIB_CITY (Vibecode3D card)
+Face Studio          done   LIB_FACE (script-only stack)
+Emitters editor      done   LIB_EMITTERS (script-only stack; 4 errors: ISSUES 0048)
+Sound editor         done   LIB_AUDIO: the AUDIO window alone (recipe AudioWindow; the editor needs LIB_SFX, Windows only)
+Comfy Games          done   LIB_COMFY (stack)
+Unicode picker       done   LIB_UNICODE (stack; recipe UnicodePicker)
+xt3d bench           done   xt3D_Raylib_Livecode_Bridge/testbench (stack; recipe XT3DBench)

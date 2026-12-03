@@ -1,0 +1,18 @@
+# iGame3D XT: the editor (LIB_EDITOR/iGame3D_XT; a Vibecode3D card, played through the bench host)
+title: iGame3D XT
+what: the editor's toolbar: a cube, a sphere, a cone and a cylinder made, the camera moved, colours, the GL controller
+file: LIB_EDITOR/iGame3D_XT/Vibecode3D_Play_Ig3dEditor.livecodescript
+seconds: 20
+check: the number of lines of the keys of gObjectTransforms
+
+# toolbar buttons are named after their tools (kTools): cube, sphere, cone, cylinder, colors, light, GLController
+play: 30 click button "cube"
+play: 150 click button "sphere"
+play: 270 click button "cone"
+play: 390 click button "cylinder"
+play: 500 hold w 60
+play: 580 hold Left 60
+play: 660 hold s 40
+play: 740 click button "colors"
+play: 860 click button "GLController"
+play: 960 hold Right 120
