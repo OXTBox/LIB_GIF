@@ -4,6 +4,7 @@ Everything about GIFs in the LIB_ARRAY: how we read them, show them and save the
 GIF Log maker, a repeatable tool that plays our games and the raylib examples hidden and records each one as a
 short GIF, with a page to look at them all.
 
+- `PLAN_VISUAL_HISTORY.md` the plan: pages by kind, tools recorded, history across logs, hand-picks for online
 - `ABOUT.md`              every way we read, show and save GIFs, by engine, with where to find each
 - `python/gif_log.py`     the GIF Log maker (moved here from xtalk_py's tools/gif_gallery.py)
 - `settings/`             one settings file a gallery: which lists, seconds, frames a second, width, the play
