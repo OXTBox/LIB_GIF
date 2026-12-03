@@ -140,3 +140,11 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
 size and 64 colours, every frame kept, the original kept when it is already smaller; SHRUNK.txt lists each GIF's
 before/after. 423 MB -> 73 MB on GIF_LOG_12_02_2026-0001. Quality may suffer (some big GIFs look rough): expected,
 for the smallest files; those get a one-to-one look later.
+
+## The Sequence Launcher (f1-03, 3 Dec 2026)
+`livecode/SequenceLauncher_Launcher.livecode` (double-click; opens `SequenceLauncher.livecodescript`): every game,
+tool card, tool stack (LIB_GIF/recipes) and raylib example on the left with a filter; the order on the right;
+Escape closes the one running and opens the next. Each item's keys and clicks go to
+`SEQUENCE_LOGS/<date>_<time>/NN_<name>.txt` (local only). A raylib example's own window reads its keys itself, so
+those are not logged; Escape there stops the example and the launcher goes on. Test (no window, 33 checks):
+`python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py tests/t_sequence_launcher.txt`.

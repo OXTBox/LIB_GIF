@@ -3,3 +3,6 @@ GIF_LOGS/
 *.gif
 *.gif.part
 __pycache__/
+
+# the Sequence Launcher: the order and the input logs (keys typed may be private)
+SEQUENCE_LOGS/

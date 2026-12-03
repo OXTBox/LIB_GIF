@@ -1,0 +1,688 @@
+script "SequenceLauncher"
+######################################################################################
+## SEQUENCE LAUNCHER  (LIB_GIF, tube f1-03, Opus 3 Dec 2026)
+## Go through many games, raylib examples and tool stacks one after another, quickly:
+##   left  = everything there is (games, tool cards, tool stacks, raylib examples), a filter above
+##   right = the order: Escape closes the one running and opens the next
+## Add to the right: double-click, Return or Right arrow (on the left list).
+## Right-click the left list: Move to right list / Show the file in Explorer / Move the whole list
+## to the other side. Right-click the right list: Remove / Move up / Move down / Clear the list.
+## Delete, Backspace or Left arrow on the right list takes the line away.
+## Start (or Return on the right list) runs from the line picked there (or the first).
+##
+## While an item runs, every key and click in its windows is written to
+##   LIB_GIF/SEQUENCE_LOGS/<date>_<time>/NN_<name>.txt   (one file an item; git-ignored, stays here)
+## by the front script sequence_keys.livecodescript. A raylib example draws in its own raylib window,
+## which reads the keyboard itself: its keys are not seen (the log says so). Escape in a raylib
+## window stops the example; the launcher sees its window close and goes on.
+##
+## Games and tool cards open through LIB_DEV/livecode/game_launch.livecodescript (GL.Open, as the
+## Game_Player app does), so in a sequence Escape means "next", not pause.
+## The order is kept in LIB_GIF/SEQUENCE_LOGS/ORDER.txt between runs.
+######################################################################################
+
+constant kW = 900
+constant kH = 600
+constant kKeysRel = "LIB_GIF/livecode/sequence_keys.livecodescript"
+constant kLaunchRel = "LIB_DEV/livecode/game_launch.livecodescript"
+constant kGamesRel = "LIB_GAMES/Vibecode3D_Games"
+constant kExamplesRel = "xt3D_Raylib_Livecode_Bridge/examples_xt"
+constant kRecipesRel = "LIB_GIF/recipes"
+constant kLogsRel = "LIB_GIF/SEQUENCE_LOGS"
+
+local sAll         -- every item: kind TAB name TAB path (projects-relative), one a line
+local sShown       -- the lines of sAll that pass the filter, in the left list's order
+local sOrder       -- the right list: lines of sAll
+local sRunning     -- true while a sequence runs
+local sAt          -- the line of sOrder running now
+local sNow         -- the running item: kind TAB name TAB path
+local sWindow      -- the stack the running item lives in
+local sSawWindow   -- an example: its raylib window was seen open
+local sRunDir      -- this run's log folder
+local sLog         -- this item's log lines
+local sStartMS     -- when this item started
+local sPollMsg     -- the pending SQ.Poll
+local sBusy        -- true while moving to the next item
+local sKeysIn      -- true while the front script is in
+
+-------------------------------------------------------------------- open / close
+on preOpenStack
+   if the short name of the target is not "SequenceLauncher" then pass preOpenStack
+   SQ.Build
+   SQ.LoadAll
+   SQ.LoadOrder
+   SQ.Filter
+   SQ.ShowOrder
+   SQ.Bar the number of lines of sAll && "items. Double-click, Return or Right arrow adds to the order; Start runs it; Escape goes to the next."
+end preOpenStack
+
+on closeStackRequest
+   if the short name of the target is not "SequenceLauncher" then pass closeStackRequest
+   SQ.StopAll
+   set the destroyStack of stack "SequenceLauncher" to true
+   pass closeStackRequest
+end closeStackRequest
+
+on closeStack
+   if the short name of the target is not "SequenceLauncher" then pass closeStack
+   SQ.KeysOff
+   pass closeStack
+end closeStack
+
+-- the projects folder: the nearest folder above this stack that holds LIB_GIF and LIB_DEV
+function SQ.Projects
+   local tPath
+   put the effective filename of stack "SequenceLauncher" into tPath
+   replace "\" with "/" in tPath
+   set the itemDel to "/"
+   repeat while the number of items of tPath > 1
+      delete item -1 of tPath
+      if there is a folder (tPath & "/LIB_GIF") and there is a folder (tPath & "/LIB_DEV") then return tPath
+   end repeat
+   return "//wsl$/Ubuntu/home/igame3d/projects"
+end SQ.Projects
+
+-------------------------------------------------------------------- the window
+-- colours first, then the controls (template colours before create, LIB_ALPHA)
+command SQ.Build
+   local tL, tR, tTop
+   set the title of stack "SequenceLauncher" to "FOR OWNER | Sequence Launcher | Escape = next"
+   set the backgroundColor of stack "SequenceLauncher" to "24,24,28"
+   if there is a field "All" then exit SQ.Build
+   lock screen
+   set the rect of stack "SequenceLauncher" to 200, 32, 200 + kW, 32 + kH
+   set the resizable of stack "SequenceLauncher" to false
+   reset the templateField
+   reset the templateButton
+   set the backgroundColor of the templateField to "34,34,40"
+   set the foregroundColor of the templateField to "225,225,225"
+   set the borderColor of the templateField to "80,80,96"
+   set the hiliteColor of the templateField to "60,110,170"
+   set the textFont of the templateField to "Segoe UI"
+   set the textSize of the templateField to 13
+   set the backgroundColor of the templateButton to "48,70,96"
+   set the foregroundColor of the templateButton to "255,255,255"
+   set the borderColor of the templateButton to "90,120,150"
+   set the textFont of the templateButton to "Segoe UI"
+   set the textSize of the templateButton to 13
+   put 10 into tL
+   put kW div 2 + 5 into tR
+   put 36 into tTop
+   -- headings
+   create field "AllHead"
+   set the rect of it to tL, 6, tR - 20, 30
+   SQ.Label it, "Everything (type to filter)"
+   create field "OrderHead"
+   set the rect of it to tR, 6, kW - 10, 30
+   SQ.Label it, "The order (Escape goes to the next)"
+   -- the filter
+   create field "Filter"
+   set the rect of it to tL, tTop, tR - 20, tTop + 24
+   set the traversalOn of it to true
+   set the lockText of it to false
+   -- the lists
+   create field "All"
+   set the rect of it to tL, tTop + 30, tR - 20, kH - 70
+   SQ.List it
+   create field "Order"
+   set the rect of it to tR, tTop, kW - 10, kH - 70
+   SQ.List it
+   -- buttons
+   create button "Start"
+   set the rect of it to tR, kH - 62, tR + 120, kH - 36
+   create button "Stop"
+   set the rect of it to tR + 130, kH - 62, tR + 250, kH - 36
+   create button "Clear"
+   set the rect of it to kW - 130, kH - 62, kW - 10, kH - 36
+   -- the menus: hidden popups, opened on mouseUp from the lists (the lists are the triggers)
+   create button "AllMenu"
+   set the style of it to "popup"
+   set the visible of it to false
+   set the text of it to "Move to right list" & return & "Show the file in Explorer" & return & "Move the whole list to the other side"
+   create button "OrderMenu"
+   set the style of it to "popup"
+   set the visible of it to false
+   set the text of it to "Remove" & return & "Move up" & return & "Move down" & return & "-" & return & "Clear the list"
+   -- the status line
+   create field "Bar"
+   set the rect of it to tL, kH - 28, kW - 10, kH - 6
+   SQ.Label it, empty
+   set the foregroundColor of it to "140,220,160"
+   reset the templateField
+   reset the templateButton
+   unlock screen
+end SQ.Build
+
+command SQ.Label pField, pText
+   set the lockText of pField to true
+   set the traversalOn of pField to false
+   set the showBorder of pField to false
+   set the opaque of pField to false
+   set the textColor of pField to "170,200,255"
+   put pText into pField
+end SQ.Label
+
+command SQ.List pField
+   set the listBehavior of pField to true
+   set the lockText of pField to true
+   set the traversalOn of pField to true
+   set the vScrollbar of pField to true
+   set the dontWrap of pField to true
+   set the threeD of pField to false
+end SQ.List
+
+command SQ.Bar pText
+   if there is a field "Bar" of stack "SequenceLauncher" then put pText into field "Bar" of stack "SequenceLauncher"
+end SQ.Bar
+
+-------------------------------------------------------------------- what there is
+-- kind TAB name TAB path: game, card (a tool on the Vibecode3D engine), stack (a tool stack), example
+command SQ.LoadAll
+   local tP, tOut, tFile, tName, tText, tLine, tKind, tPath, tCat, tFolder
+   put SQ.Projects() into tP
+   -- games
+   repeat for each line tFile in SQ.FilesIn(tP & "/" & kGamesRel)
+      if tFile begins with "Vibecode3D_Play_" and tFile ends with ".livecodescript" then
+         put char 17 to -16 of tFile into tName
+         put "game" & tab & tName & tab & kGamesRel & "/" & tFile & return after tOut
+      end if
+   end repeat
+   -- our tools (LIB_GIF/recipes: file: = a card on the engine, stack: = a stack)
+   repeat for each line tFile in SQ.FilesIn(tP & "/" & kRecipesRel)
+      if not (tFile ends with ".txt") or tFile is "TOOLS.txt" then next repeat
+      put SQ.Read(tP & "/" & kRecipesRel & "/" & tFile) into tText
+      repeat for each line tLine in tText
+         if word 1 of tLine is "file:" then
+            put word 2 to -1 of tLine into tPath
+            set the itemDel to "/"
+            put char 17 to -16 of item -1 of tPath into tName
+            set the itemDel to ","
+            put "card" & tab & tName & tab & tPath & return after tOut
+         else if word 1 of tLine is "stack:" then
+            put word 2 to -1 of tLine into tPath
+            put "stack" & tab & char 1 to -5 of tFile & tab & tPath & return after tOut
+         end if
+      end repeat
+   end repeat
+   -- raylib examples, by category folder
+   repeat for each line tCat in SQ.FoldersIn(tP & "/" & kExamplesRel)
+      if tCat begins with "_" or tCat begins with "." or tCat is among the items of "build,reference,resources" then next repeat
+      put tP & "/" & kExamplesRel & "/" & tCat into tFolder
+      repeat for each line tFile in SQ.FilesIn(tFolder)
+         if tFile ends with ".livecodescript" then
+            put "example" & tab & char 1 to -16 of tFile & tab & kExamplesRel & "/" & tCat & "/" & tFile & return after tOut
+         end if
+      end repeat
+   end repeat
+   delete the last char of tOut
+   put tOut into sAll
+end SQ.LoadAll
+
+function SQ.FilesIn pFolder
+   local tWas, tList
+   if there is not a folder pFolder then return empty
+   put the defaultFolder into tWas
+   set the defaultFolder to pFolder
+   put the files into tList
+   set the defaultFolder to tWas
+   sort lines of tList ascending
+   return tList
+end SQ.FilesIn
+
+function SQ.FoldersIn pFolder
+   local tWas, tList
+   if there is not a folder pFolder then return empty
+   put the defaultFolder into tWas
+   set the defaultFolder to pFolder
+   put the folders into tList
+   set the defaultFolder to tWas
+   sort lines of tList ascending
+   return tList
+end SQ.FoldersIn
+
+function SQ.Read pPath
+   local tText
+   if there is not a file pPath then return empty
+   put textDecode(URL ("binfile:" & pPath), "UTF-8") into tText
+   replace numToChar(13) & numToChar(10) with return in tText
+   replace numToChar(13) with return in tText
+   return tText
+end SQ.Read
+
+-- "kind: name" for a list
+function SQ.Shown pLines
+   local tLine, tOut
+   set the itemDel to tab
+   repeat for each line tLine in pLines
+      put item 1 of tLine & ":  " & item 2 of tLine & return after tOut
+   end repeat
+   set the itemDel to ","
+   delete the last char of tOut
+   return tOut
+end SQ.Shown
+
+command SQ.Filter
+   local tWords, tLine, tOut, tOk, tW
+   put word 1 to -1 of field "Filter" of stack "SequenceLauncher" into tWords
+   repeat for each line tLine in sAll
+      put true into tOk
+      repeat for each word tW in tWords
+         if not (tLine contains tW) then
+            put false into tOk
+            exit repeat
+         end if
+      end repeat
+      if tOk then put tLine & return after tOut
+   end repeat
+   delete the last char of tOut
+   put tOut into sShown
+   put SQ.Shown(sShown) into field "All" of stack "SequenceLauncher"
+   put "Everything:" && the number of lines of sShown && \
+         "of" && the number of lines of sAll && "(type to filter)" into field "AllHead" of stack "SequenceLauncher"
+end SQ.Filter
+
+on textChanged
+   if the short name of the target is "Filter" then SQ.Filter
+   pass textChanged
+end textChanged
+
+command SQ.ShowOrder
+   put SQ.Shown(sOrder) into field "Order" of stack "SequenceLauncher"
+   put "The order:" && the number of lines of sOrder && "(Escape goes to the next)" into field "OrderHead" of stack "SequenceLauncher"
+   if sRunning is true and sAt is a number then set the hilitedLine of field "Order" of stack "SequenceLauncher" to sAt
+end SQ.ShowOrder
+
+-------------------------------------------------------------------- the order
+command SQ.Add pLines
+   local tLine
+   if sOrder is not empty and the last char of sOrder is not return then put return after sOrder
+   repeat for each line tLine in pLines
+      if tLine is not empty then put tLine & return after sOrder
+   end repeat
+   if the last char of sOrder is return then delete the last char of sOrder
+   SQ.ShowOrder
+   SQ.SaveOrder
+   SQ.Bar "In the order:" && the number of lines of sOrder
+end SQ.Add
+
+command SQ.AddPicked
+   local tN, tOut
+   repeat for each item tN in the hilitedLines of field "All" of stack "SequenceLauncher"
+      put line tN of sShown & return after tOut
+   end repeat
+   SQ.Add tOut
+end SQ.AddPicked
+
+command SQ.RemovePicked
+   local tN
+   put the hilitedLine of field "Order" of stack "SequenceLauncher" into tN
+   if tN is not a number then exit SQ.RemovePicked
+   delete line tN of sOrder
+   SQ.ShowOrder
+   if tN > the number of lines of sOrder then put the number of lines of sOrder into tN
+   if tN > 0 then set the hilitedLine of field "Order" of stack "SequenceLauncher" to tN
+   SQ.SaveOrder
+end SQ.RemovePicked
+
+command SQ.MovePicked pBy
+   local tN, tTo, tLine
+   put the hilitedLine of field "Order" of stack "SequenceLauncher" into tN
+   if tN is not a number then exit SQ.MovePicked
+   put tN + pBy into tTo
+   if tTo < 1 or tTo > the number of lines of sOrder then exit SQ.MovePicked
+   put line tN of sOrder into tLine
+   put line tTo of sOrder into line tN of sOrder
+   put tLine into line tTo of sOrder
+   SQ.ShowOrder
+   set the hilitedLine of field "Order" of stack "SequenceLauncher" to tTo
+   SQ.SaveOrder
+end SQ.MovePicked
+
+command SQ.SaveOrder
+   local tP
+   put SQ.Projects() & "/" & kLogsRel into tP
+   if there is not a folder tP then create folder tP
+   put textEncode(sOrder, "UTF-8") into URL ("binfile:" & tP & "/ORDER.txt")
+end SQ.SaveOrder
+
+command SQ.LoadOrder
+   local tLine, tOut
+   -- only lines that are still there (a game may have gone)
+   repeat for each line tLine in SQ.Read(SQ.Projects() & "/" & kLogsRel & "/ORDER.txt")
+      if tLine is among the lines of sAll then put tLine & return after tOut
+   end repeat
+   delete the last char of tOut
+   put tOut into sOrder
+end SQ.LoadOrder
+
+-------------------------------------------------------------------- mouse and keys on the window
+on mouseUp pButton
+   local tName
+   put the short name of the target into tName
+   if pButton is 3 and tName is "All" then
+      popup button "AllMenu" of stack "SequenceLauncher"
+      exit mouseUp
+   end if
+   if pButton is 3 and tName is "Order" then
+      popup button "OrderMenu" of stack "SequenceLauncher"
+      exit mouseUp
+   end if
+   if pButton is not 1 then pass mouseUp
+   switch tName
+      case "Start"
+         SQ.Start
+         break
+      case "Stop"
+         SQ.StopAll
+         SQ.Bar "Stopped."
+         break
+      case "Clear"
+         put empty into sOrder
+         SQ.ShowOrder
+         SQ.SaveOrder
+         break
+   end switch
+   pass mouseUp
+end mouseUp
+
+on mouseDoubleUp pButton
+   if pButton is 1 and the short name of the target is "All" then SQ.AddPicked
+   if pButton is 1 and the short name of the target is "Order" then SQ.Start
+   pass mouseDoubleUp
+end mouseDoubleUp
+
+on menuPick pItem
+   switch pItem
+      case "Move to right list"
+         SQ.AddPicked
+         break
+      case "Show the file in Explorer"
+         SQ.Explore
+         break
+      case "Move the whole list to the other side"
+         SQ.Add sShown
+         break
+      case "Remove"
+         SQ.RemovePicked
+         break
+      case "Move up"
+         SQ.MovePicked -1
+         break
+      case "Move down"
+         SQ.MovePicked 1
+         break
+      case "Clear the list"
+         put empty into sOrder
+         SQ.ShowOrder
+         SQ.SaveOrder
+         break
+      default
+         pass menuPick
+   end switch
+end menuPick
+
+on rawKeyDown pKey
+   local tName
+   if the short name of the topStack is not "SequenceLauncher" then pass rawKeyDown
+   put the short name of the focusedObject into tName
+   if tName is "All" and (pKey is 65293 or pKey is 65421 or pKey is 65363) then
+      SQ.AddPicked                                 -- Return, Enter, Right arrow
+      exit rawKeyDown
+   end if
+   if tName is "Order" and (pKey is 65535 or pKey is 65288 or pKey is 65361) then
+      SQ.RemovePicked                              -- Delete, Backspace, Left arrow
+      exit rawKeyDown
+   end if
+   if tName is "Order" and (pKey is 65293 or pKey is 65421) then
+      SQ.Start
+      exit rawKeyDown
+   end if
+   pass rawKeyDown
+end rawKeyDown
+
+command SQ.Explore
+   local tN, tPath
+   put the hilitedLine of field "All" of stack "SequenceLauncher" into tN
+   if tN is not a number then exit SQ.Explore
+   set the itemDel to tab
+   put SQ.Projects() & "/" & item 3 of line tN of sShown into tPath
+   set the itemDel to ","
+   if the platform is not "Win32" then
+      SQ.Bar tPath
+      exit SQ.Explore
+   end if
+   replace "/" with "\" in tPath
+   open process ("explorer.exe /select," & quote & tPath & quote) for neither
+end SQ.Explore
+
+-------------------------------------------------------------------- running a sequence
+command SQ.Start
+   local tN
+   if sOrder is empty then
+      SQ.Bar "The order is empty: add something from the left first."
+      exit SQ.Start
+   end if
+   SQ.StopAll
+   put the hilitedLine of field "Order" of stack "SequenceLauncher" into tN
+   if tN is not a number then put 1 into tN
+   put SQ.Projects() & "/" & kLogsRel & "/" & SQ.Stamp() into sRunDir
+   if there is not a folder (SQ.Projects() & "/" & kLogsRel) then create folder (SQ.Projects() & "/" & kLogsRel)
+   create folder sRunDir
+   put true into sRunning
+   SQ.KeysOn
+   SQ.RunLine tN
+end SQ.Start
+
+function SQ.Stamp
+   local tD
+   put the seconds into tD
+   convert tD to dateItems
+   return format("%04d-%02d-%02d_%02d%02d%02d", item 1 of tD, item 2 of tD, item 3 of tD, item 4 of tD, item 5 of tD, item 6 of tD)
+end SQ.Stamp
+
+command SQ.RunLine pN
+   local tWhy
+   if pN > the number of lines of sOrder then
+      SQ.Finish
+      exit SQ.RunLine
+   end if
+   put pN into sAt
+   put line pN of sOrder into sNow
+   SQ.ShowOrder
+   put empty into sLog
+   put false into sSawWindow
+   put the milliseconds into sStartMS
+   set the itemDel to tab
+   SQ.Bar pN & "/" & the number of lines of sOrder & ":" && item 1 of sNow && item 2 of sNow & "   (Escape: next)"
+   put SQ.Open(item 1 of sNow, item 2 of sNow, item 3 of sNow) into tWhy
+   set the itemDel to ","
+   if tWhy is not empty then
+      SQ.Note "could not open:" && tWhy
+      SQ.Bar "Could not open" && item 2 of sNow & ":" && tWhy && "- going on"
+      send "SQ.Next" to stack "SequenceLauncher" in 800 milliseconds
+      exit SQ.RunLine
+   end if
+   SQ.Poll
+end SQ.RunLine
+
+-- opens one item; sWindow = the stack it lives in. Empty when it worked, else why.
+function SQ.Open pKind, pName, pPath
+   local tP, tFile, tWhy, tErr
+   put SQ.Projects() into tP
+   put tP & "/" & pPath into tFile
+   if there is not a file tFile then return "no file" && pPath
+   switch pKind
+      case "game"
+      case "card"
+         try
+            if not ("GameLaunch" is among the lines of the stacksInUse) then start using stack (tP & "/" & kLaunchRel)
+         catch tErr
+            return "game_launch did not load"
+         end try
+         put GL.Open(tP, pName, false) into tWhy
+         if tWhy is not empty then return tWhy
+         put "Play" && pName into sWindow
+         break
+      case "example"
+         -- it starts itself when it opens; already open (stopped with Esc): start it again
+         if there is a stack pName and the mode of stack pName > 0 then
+            go stack pName
+            send "xtExStart" to stack pName
+         else
+            open stack tFile
+         end if
+         put pName into sWindow
+         break
+      default
+         try
+            open stack tFile
+         catch tErr
+            return "it did not open:" && line 1 of tErr
+         end try
+         if there is a stack tFile then put the short name of stack tFile into sWindow
+         if sWindow is empty then put line 1 of the openStacks into sWindow
+   end switch
+   return empty
+end SQ.Open
+
+-- 3 times a second: has the item gone by itself (Quit in a game, a window closed, a raylib window shut)?
+command SQ.Poll
+   local tGone, tReady, tErr
+   if sRunning is not true then exit SQ.Poll
+   put false into tGone
+   set the itemDel to tab
+   if item 1 of sNow is "example" then
+      try
+         put xt3d_IsWindowReady() into tReady
+      catch tErr
+         put false into tReady
+      end try
+      if tReady is true then put true into sSawWindow
+      if sSawWindow and tReady is not true then put true into tGone
+      if not sSawWindow and the milliseconds - sStartMS > 15000 then
+         put true into tGone                       -- its window never came up
+      end if
+   else
+      if sWindow is empty or there is not a stack sWindow then
+         put true into tGone
+      else if the mode of stack sWindow is 0 then
+         put true into tGone
+      end if
+   end if
+   set the itemDel to ","
+   if tGone then
+      SQ.Note "the item ended by itself"
+      SQ.Next
+      exit SQ.Poll
+   end if
+   send "SQ.Poll" to stack "SequenceLauncher" in 300 milliseconds
+   put the result into sPollMsg
+end SQ.Poll
+
+-- Escape (from the front script) or the item ended: close it, write its log, open the next
+command SQ.Next
+   if sRunning is not true or sBusy is true then exit SQ.Next
+   put true into sBusy
+   SQ.CloseNow
+   put false into sBusy
+   SQ.RunLine sAt + 1
+end SQ.Next
+
+command SQ.CloseNow
+   local tErr
+   if sPollMsg is not empty then cancel sPollMsg
+   put empty into sPollMsg
+   if sNow is empty then exit SQ.CloseNow
+   SQ.WriteLog
+   set the itemDel to tab
+   try
+      if item 1 of sNow is "example" and there is a stack sWindow then
+         send "xtExStop" to stack sWindow
+         close stack sWindow
+      else if sWindow is not empty and there is a stack sWindow then
+         if sWindow is not "SequenceLauncher" then close stack sWindow
+      end if
+   catch tErr
+   end try
+   set the itemDel to ","
+   put empty into sNow
+   put empty into sWindow
+end SQ.CloseNow
+
+command SQ.Finish
+   SQ.CloseNow
+   put false into sRunning
+   SQ.KeysOff
+   SQ.Bar "Done:" && the number of lines of sOrder && "items. Input logs in" && kLogsRel & "/" & SQ.LastPart(sRunDir)
+   go stack "SequenceLauncher"
+end SQ.Finish
+
+command SQ.StopAll
+   if sRunning is true then SQ.CloseNow
+   put false into sRunning
+   SQ.KeysOff
+end SQ.StopAll
+
+function SQ.LastPart pPath
+   set the itemDel to "/"
+   return item -1 of pPath
+end SQ.LastPart
+
+function SQ.Running
+   return sRunning is true
+end SQ.Running
+
+function SQ.Window
+   return sWindow
+end SQ.Window
+
+-------------------------------------------------------------------- the input log
+-- from the front script: one line, ms since the item started
+command SQ.Input pWhat
+   if sRunning is not true or sNow is empty then exit SQ.Input
+   put (the milliseconds - sStartMS) & tab & pWhat & return after sLog
+end SQ.Input
+
+command SQ.Note pText
+   put (the milliseconds - sStartMS) & tab & "# " & pText & return after sLog
+end SQ.Note
+
+command SQ.WriteLog
+   local tHead, tFile
+   if sRunDir is empty or sNow is empty then exit SQ.WriteLog
+   set the itemDel to tab
+   put "# " & item 1 of sNow & ":" && item 2 of sNow & return & "# file: " & item 3 of sNow & return & \
+         "# " & SQ.Stamp() & ", " & round((the milliseconds - sStartMS) / 1000, 1) & " s" & return into tHead
+   if item 1 of sNow is "example" then put "# a raylib window reads its own keys: they are not in this log" & return after tHead
+   put "# ms" & tab & "what (key down/up = the rawKey code, click/release = button at x,y in the window)" & return after tHead
+   put sRunDir & "/" & format("%02d", sAt) & "_" & item 2 of sNow & ".txt" into tFile
+   set the itemDel to ","
+   put textEncode(tHead & sLog, "UTF-8") into URL ("binfile:" & tFile)
+end SQ.WriteLog
+
+-------------------------------------------------------------------- the front script
+command SQ.KeysOn
+   local tPath
+   if sKeysIn is true then exit SQ.KeysOn
+   put SQ.Projects() & "/" & kKeysRel into tPath
+   if there is not a stack "SequenceKeys" then
+      if there is not a file tPath then exit SQ.KeysOn
+      get the name of stack tPath
+   end if
+   insert the script of stack "SequenceKeys" into front
+   put true into sKeysIn
+end SQ.KeysOn
+
+function SQ.KeysIn
+   return sKeysIn is true
+end SQ.KeysIn
+
+command SQ.KeysOff
+   local tErr
+   if sKeysIn is not true then exit SQ.KeysOff
+   try
+      if there is a stack "SequenceKeys" then remove the script of stack "SequenceKeys" from front
+   catch tErr
+   end try
+   put false into sKeysIn
+end SQ.KeysOff

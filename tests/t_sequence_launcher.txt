@@ -1,0 +1,132 @@
+-- Sequence Launcher (LIB_GIF/livecode/SequenceLauncher.livecodescript, tube f1-03): lists, filter, order, a run
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py ~/projects/LIB_GIF/tests/t_sequence_launcher.txt
+-- Works in its own folder (/home/igame3d/projects/OXT-BEYOND/tests/_work_sq) with made-up games, tools and examples: never the real ones.
+local tW, tText, tN, tErr, tFiles, tLine, tF, tG
+put "/home/igame3d/projects/OXT-BEYOND/tests/_work_sq" into tW
+if there is not a folder tW then create folder tW
+repeat for each item tF in "LIB_GIF,LIB_GIF/livecode,LIB_GIF/recipes,LIB_DEV,LIB_DEV/livecode,LIB_GAMES,LIB_GAMES/Vibecode3D_Games,LIB_TOOL,xt3D_Raylib_Livecode_Bridge,xt3D_Raylib_Livecode_Bridge/examples_xt,xt3D_Raylib_Livecode_Bridge/examples_xt/core,xt3D_Raylib_Livecode_Bridge/examples_xt/_parts"
+   if there is not a folder (tW & "/" & tF) then create folder (tW & "/" & tF)
+end repeat
+-- a clean start: no order, no logs
+if there is a folder (tW & "/LIB_GIF/SEQUENCE_LOGS") then
+   put the defaultFolder into tLine
+   set the defaultFolder to (tW & "/LIB_GIF/SEQUENCE_LOGS")
+   repeat for each line tF in the folders
+      if tF is not ".." and tF is not "." then
+         set the defaultFolder to (tW & "/LIB_GIF/SEQUENCE_LOGS/" & tF)
+         repeat for each line tG in the files
+            delete file tG
+         end repeat
+         set the defaultFolder to (tW & "/LIB_GIF/SEQUENCE_LOGS")
+         delete folder tF
+      end if
+   end repeat
+   repeat for each line tG in the files
+      delete file tG
+   end repeat
+   set the defaultFolder to tLine
+end if
+-- two games, one card tool, one stack tool, one example (and things that must not be listed)
+put "-- a game" into url ("file:" & tW & "/LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_AlphaGame.livecodescript")
+put "-- a game" into url ("file:" & tW & "/LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_BetaRace.livecodescript")
+put "-- not a game" into url ("file:" & tW & "/LIB_GAMES/Vibecode3D_Games/lib_helper.livecodescript")
+put "file: LIB_TOOL/Vibecode3D_Play_CardTool.livecodescript" & return & "seconds: 5" into url ("file:" & tW & "/LIB_GIF/recipes/CardTool.txt")
+put "stack: LIB_TOOL/item_stack.livecodescript" & return & "seconds: 5" into url ("file:" & tW & "/LIB_GIF/recipes/StackTool.txt")
+put "Name  done" into url ("file:" & tW & "/LIB_GIF/recipes/TOOLS.txt")
+put "-- a card" into url ("file:" & tW & "/LIB_TOOL/Vibecode3D_Play_CardTool.livecodescript")
+put "script " & quote & "SqItemStack" & quote & return & "on openStack" & return & "end openStack" into url ("file:" & tW & "/LIB_TOOL/item_stack.livecodescript")
+put "-- an example" into url ("file:" & tW & "/xt3D_Raylib_Livecode_Bridge/examples_xt/core/core_basic_window.livecodescript")
+put "-- a part" into url ("file:" & tW & "/xt3D_Raylib_Livecode_Bridge/examples_xt/_parts/core_x.livecodescript")
+-- the launcher's script in a stack saved inside the work folder (so it finds the work folder as "projects")
+create stack "SequenceLauncher"
+set the defaultStack to "SequenceLauncher"
+set the script of stack "SequenceLauncher" to textDecode(url ("binfile:/home/igame3d/projects/LIB_GIF/livecode/SequenceLauncher.livecodescript"), "UTF-8")
+put ck("compiles", the result, empty) & return after tLog
+save stack "SequenceLauncher" as (tW & "/LIB_GIF/livecode/_tmp_sq.livecode")
+put ck("saved in the work folder", the result & "|" & the filename of stack "SequenceLauncher", "|" & tW & "/LIB_GIF/livecode/_tmp_sq.livecode") & return after tLog
+put url ("binfile:/home/igame3d/projects/LIB_GIF/livecode/sequence_keys.livecodescript") into url ("binfile:" & tW & "/LIB_GIF/livecode/sequence_keys.livecodescript")
+put value("SQ.Projects()", stack "SequenceLauncher") into tText
+if tText is not tW then
+   put " [" & tText & "] [" & the effective filename of stack "SequenceLauncher" & "]" into tText
+   delete stack "SequenceLauncher"
+   return tLog & "FAIL the launcher would not work in the work folder: stopped" & tText
+end if
+try
+   send "preOpenStack" to stack "SequenceLauncher"
+   put ck("the window is built", there is a field "All" of stack "SequenceLauncher" and there is a field "Order" of stack "SequenceLauncher" and there is a button "Start" of stack "SequenceLauncher", true) & return after tLog
+   put ck("title", the title of stack "SequenceLauncher" begins with "FOR OWNER | Sequence Launcher", true) & return after tLog
+   put field "All" of stack "SequenceLauncher" into tText
+   put ck("5 items listed (2 games, a card, a stack, an example)", the number of lines of tText, 5) & return after tLog
+   put ck("a game shown as kind: name", line 1 of tText, "game:  AlphaGame") & return after tLog
+   put ck("the card tool", "card:  CardTool" is among the lines of tText, true) & return after tLog
+   put ck("the stack tool (named by its recipe)", "stack:  StackTool" is among the lines of tText, true) & return after tLog
+   put ck("the example", "example:  core_basic_window" is among the lines of tText, true) & return after tLog
+   put ck("no helper library, no _parts", tText contains "helper" or tText contains "core_x", false) & return after tLog
+   -- the filter: every word must match
+   put "race" into field "Filter" of stack "SequenceLauncher"
+   send "textChanged" to field "Filter" of stack "SequenceLauncher"
+   put ck("filter 'race'", field "All" of stack "SequenceLauncher", "game:  BetaRace") & return after tLog
+   put "game alpha" into field "Filter" of stack "SequenceLauncher"
+   send "textChanged" to field "Filter" of stack "SequenceLauncher"
+   put ck("filter 'game alpha'", field "All" of stack "SequenceLauncher", "game:  AlphaGame") & return after tLog
+   put empty into field "Filter" of stack "SequenceLauncher"
+   send "textChanged" to field "Filter" of stack "SequenceLauncher"
+   -- adding: pick line 4 (the stack tool? the order is games, tools, examples)
+   put field "All" of stack "SequenceLauncher" into tText
+   put lineOffset("stack:  StackTool", tText) into tN
+   set the hilitedLines of field "All" of stack "SequenceLauncher" to tN
+   send "SQ.AddPicked" to stack "SequenceLauncher"
+   put ck("added to the order", field "Order" of stack "SequenceLauncher", "stack:  StackTool") & return after tLog
+   send "menuPick" && quote & "Move the whole list to the other side" & quote to stack "SequenceLauncher"
+   put ck("the whole list moved over (1 + 5)", the number of lines of field "Order" of stack "SequenceLauncher", 6) & return after tLog
+   put ck("the order is saved", the number of lines of url ("file:" & tW & "/LIB_GIF/SEQUENCE_LOGS/ORDER.txt"), 6) & return after tLog
+   set the hilitedLine of field "Order" of stack "SequenceLauncher" to 2
+   send "menuPick" && quote & "Move down" & quote to stack "SequenceLauncher"
+   put ck("move down", line 3 of field "Order" of stack "SequenceLauncher", "game:  AlphaGame") & return after tLog
+   send "menuPick" && quote & "Move up" & quote to stack "SequenceLauncher"
+   put ck("move up", line 2 of field "Order" of stack "SequenceLauncher", "game:  AlphaGame") & return after tLog
+   send "menuPick" && quote & "Remove" & quote to stack "SequenceLauncher"
+   put ck("remove", the number of lines of field "Order" of stack "SequenceLauncher", 5) & return after tLog
+   -- a game that has gone is dropped when the order is read again
+   delete file (tW & "/LIB_GAMES/Vibecode3D_Games/Vibecode3D_Play_BetaRace.livecodescript")
+   send "SQ.LoadAll" to stack "SequenceLauncher"
+   send "SQ.LoadOrder" to stack "SequenceLauncher"
+   send "SQ.ShowOrder" to stack "SequenceLauncher"
+   put ck("a gone game leaves the order", field "Order" of stack "SequenceLauncher" contains "BetaRace", false) & return after tLog
+   -- a run of one item: the stack tool
+   send "menuPick" && quote & "Clear the list" & quote to stack "SequenceLauncher"
+   put ck("cleared", field "Order" of stack "SequenceLauncher", empty) & return after tLog
+   send "SQ.Add" && quote & "stack" & tab & "StackTool" & tab & "LIB_TOOL/item_stack.livecodescript" & quote to stack "SequenceLauncher"
+   send "SQ.Start" to stack "SequenceLauncher"
+   put ck("running", value("SQ.Running()", stack "SequenceLauncher"), true) & return after tLog
+   put ck("the item's stack is open", there is a stack "SqItemStack", true) & return after tLog
+   put ck("the launcher knows its window", value("SQ.Window()", stack "SequenceLauncher"), "SqItemStack") & return after tLog
+   put ck("the front script is in", value("SQ.KeysIn()", stack "SequenceLauncher") and the frontScripts contains "SequenceKeys" or the frontScripts contains "sequence_keys", true) & return after tLog
+   send "SQ.Input" && quote & "key down 119" & quote to stack "SequenceLauncher"
+   send "SQ.Input" && quote & "click 1 10,20 SqItemStack" & quote to stack "SequenceLauncher"
+   -- Escape (as the front script does it): the item closes, its log is written, the run ends (it was the last)
+   send "SQ.Next" to stack "SequenceLauncher"
+   put ck("the run ended", value("SQ.Running()", stack "SequenceLauncher"), false) & return after tLog
+   put ck("the item's stack closed", the mode of stack "SqItemStack" is 0 or there is not a stack "SqItemStack", true) & return after tLog
+   put ck("the front script is out", value("SQ.KeysIn()", stack "SequenceLauncher") or the frontScripts contains "sequence_keys", false) & return after tLog
+   put ck("the bar says done", field "Bar" of stack "SequenceLauncher" begins with "Done: 1 items", true) & return after tLog
+   -- the input log
+   put the defaultFolder into tLine
+   set the defaultFolder to (tW & "/LIB_GIF/SEQUENCE_LOGS")
+   put the folders into tFiles
+   filter tFiles without ".."
+   set the defaultFolder to tLine
+   put ck("one run folder", the number of lines of tFiles, 1) & return after tLog
+   put url ("file:" & tW & "/LIB_GIF/SEQUENCE_LOGS/" & line 1 of tFiles & "/01_StackTool.txt") into tText
+   put ck("the log names the item", line 1 of tText, "# stack: StackTool") & return after tLog
+   put ck("the key is logged", tText contains (tab & "key down 119"), true) & return after tLog
+   put ck("the click is logged", tText contains (tab & "click 1 10,20 SqItemStack"), true) & return after tLog
+   -- a missing file is skipped, not a stop
+   send "SQ.Add" && quote & "stack" & tab & "Gone" & tab & "LIB_TOOL/nothing.livecodescript" & quote to stack "SequenceLauncher"
+   put ck("Open says why for a missing file", value("SQ.Open(" & quote & "stack" & quote & "," & quote & "Gone" & quote & "," & quote & "LIB_TOOL/nothing.livecodescript" & quote & ")", stack "SequenceLauncher"), "no file LIB_TOOL/nothing.livecodescript") & return after tLog
+catch tErr
+   put "FAIL script error " & line 1 of tErr & return after tLog
+end try
+if there is a stack "SqItemStack" then delete stack "SqItemStack"
+delete stack "SequenceLauncher"
+return tLog
