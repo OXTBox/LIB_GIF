@@ -1,0 +1,37 @@
+# A small log: every ball game and the raylib text examples (an example of narrowing).
+
+# the log folder: GIF_LOGS/<output>_<MM_DD_YYYY>-NNNN (NNNN counts up over the logs of this name)
+output: GIF_BALL
+
+title: Ball games and text examples
+
+# which items: all, none, or names with commas between (examples: core_basic_window, ...; games: Thrmnlra, ...)
+examples: all
+games: all
+tools: none          # tools from recipes/<Name>.txt (all, none, or names); see settings/tools.txt
+# narrower: only these raylib categories (core, shapes, textures, text, models, shaders, audio, others) and only
+# games with one of these styles (tags/game_styles.txt); all = no narrowing
+categories: text
+styles: ball
+
+# the recording
+seconds: 15          # recorded game time a GIF
+fps: 15              # GIF frames a second (a frame every 60/fps game frames)
+width: 480           # GIF width in pixels (smaller pictures are not scaled up)
+
+# the play: examples "play" (mouse circling, a held click, arrows, Space, W) or "still" (no mouse, no keys);
+# games "survey" (W held, Left then Right, Space taps, clicks in the middle) or "still"
+example_play: play
+game_play: survey
+
+# games that ask questions before they play: frame text | frame text ... (frames after the game first plays;
+# \n = Return; not recorded). Thrmnlra types its questions out slowly, so each answer is given twice.
+answers Thrmnlra: 300 y\n | 420 y\n | 720 ok\n | 840 ok\n | 960
+
+load_cap: 1800       # a game not yet playing after this many frames (30 s of game time) is recorded anyway
+seed: 1              # every random seed (Python's and raylib's)
+
+# the machine
+jobs: 2              # items recorded at the same time
+timeout: 900         # seconds before an item is given up
+renderer: gpu        # gpu (Mesa d3d12, the graphics card under WSL) or cpu

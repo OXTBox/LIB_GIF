@@ -1,0 +1,73 @@
+# Game styles: one line a game: Name <TAB> styles, comma separated (a game shows on the page of each style).
+# DRAFT by Opus, 2 Dec 2026, from each game's script and README: the owner corrects it. A style ending in ? is a
+# guess: remove the ? when it is right, or the style when it is not.
+# Styles: road, ball, adventure, action, RPG, puzzle, maze, shooter, flight, racing, sport, arcade,
+#         third-person, tabletop, typing, tests
+# A game without a line shows on the "untagged" page.
+Amazing_Couple	maze, third-person, adventure
+Antack	action, shooter?
+AntackFresh	action, shooter?, tests?
+BankShotBounce	ball, sport, tabletop
+BatDuel	ball, sport, arcade
+BigBallOfVectors	ball, action
+BlockCityHustle	road, action
+BounceRally	road, ball, action
+Canyon	flight, action
+CityShield	shooter, arcade
+CoastRoad	road, racing
+ComfyPong1	ball, sport, arcade
+ConeProbe3D	action, shooter?
+CorridorLab	maze, adventure, shooter?
+CraterCrawler	action, shooter
+CrossTraffic	road, arcade
+DeadDays	action, third-person?
+DeepDive	adventure, arcade
+DodgeTunnel	action, arcade
+DotMaze	maze, arcade
+DotMazeLean	maze, arcade
+EagleDive	flight, action?
+Face	tests
+FareDash	road, racing, arcade
+FloppyFlynn	flight, arcade
+FuelLine	road, racing
+GridSprint	racing, arcade
+Hunter	adventure, action
+InterceptorRun	flight, shooter
+JaiAlaiBlock	ball, sport, arcade
+LanternLadders	adventure, arcade
+LightTrailArena	racing, action, arcade
+LongWorm	arcade, puzzle?
+MatrixLock	puzzle, arcade
+MeadowMarsh	RPG, adventure, third-person
+NeonDriftWastes	road, racing, action
+NineBall	ball, sport, tabletop
+PhotonBall	ball, sport, third-person
+ProbeVsCone	action, shooter?
+PromptAndGlazeMaze	maze, arcade
+RampRider	road, action
+RockField	shooter, arcade
+ShaftDescent	action, arcade
+Simple_Test1	tests
+Simple_Test2	tests
+SkyRaiders	shooter, arcade
+SoftLanding	flight, arcade
+SonnetArcade	arcade
+SonnetGlaze	arcade, puzzle?
+SonnetPassword	puzzle, adventure?
+SonnetRain	action, arcade
+SonnetRuntime	adventure, puzzle?
+SonnetSquad	puzzle?, arcade
+SquadBuggy	road, action, shooter
+StackDown	puzzle, arcade
+TabletopRacers	racing, tabletop
+Thrmnlra	typing, action
+TrenchRun	flight, shooter
+VectorBlobApocalypse	shooter, action
+VectorPong3D	ball, sport
+VectorToss	ball, sport, third-person
+VineRun	adventure, arcade
+WallBreaker	ball, arcade
+WreckRing	racing, action
+demo	tests
+uDead	action, RPG?
+uDead_CullTest	tests
