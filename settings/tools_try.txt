@@ -1,0 +1,13 @@
+# a quick try of a few tools (f1-08): name them on the tools: line
+output: GIF_TOOLS_TRY
+title: Tools (try)
+examples: none
+games: none
+tools: PriorityTube, ProjectMap
+seconds: 15
+fps: 15
+width: 480
+jobs: 2
+timeout: 600
+renderer: gpu
+seed: 1

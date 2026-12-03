@@ -1,11 +1,12 @@
 # The tools we have and use: each gets a recipe (recipes/<Name>.txt) and is recorded (owner 2 Dec 2026: "tools
 # we have and use will be a required recording action"; this list "should do the trick"; VectorMap first).
-# Done = a recipe exists. Vibecode3D cards (like VectorMap) record now; plain stacks need the stack recorder (f1-08).
+# Done = a recipe exists. Vibecode3D cards use file: (like VectorMap); ordinary stacks use stack: (a fresh
+# harvest each run through lcmcp, so LiveCode must be there; reads are real, writes stay in the log's _work).
 VectorMap            done   LIB_DEV/VectorMap (Vibecode3D card)
 Vibecode3D Library   -      the launcher
 Game Player          -      LIB_DEV Game Player
-Project Map          -      LIB_DEV/ProjectMap
-Priority Tube        -      LIB_DEV/PriorityTube
+Project Map          done   LIB_DEV/ProjectMap (stack)
+Priority Tube        done   LIB_DEV/PriorityTube (stack)
 On Git or Not        -      LIB_DEV/OnGitOrNot
 HOWTO                -      LIB_HOWTO
 BitEditor            -      LIB_BIT/editor

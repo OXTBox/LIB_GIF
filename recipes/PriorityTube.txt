@@ -1,0 +1,24 @@
+# Priority Tube: the owner's order of work for Claude (LIB_DEV/PriorityTube; recorded from a fresh harvest, hidden;
+# moves are saved into the log's _work folder, never into the real PRIORITY_ORDER.txt)
+title: Priority Tube
+what: the order of work: drag a bubble, arrows move it, Shift + arrow to the top or bottom, the wheel scrolls
+stack: LIB_DEV/PriorityTube/PriorityTube.oxtstack
+seconds: 20
+check: line 1 to 3 of fld "Panel"
+
+# the window is 760 x 860: the tube on the left (bubbles at x 190), the panel on the right
+play: 30 wheel 190 500 -1
+play: 60 wheel 190 500 -1
+play: 90 wheel 190 500 -1
+play: 200 wheel 190 500 1
+play: 230 wheel 190 500 1
+play: 260 wheel 190 500 1
+play: 330 drag 190 265 190 560 60
+play: 470 hold Up 4
+play: 530 hold Up 4
+play: 640 hold shift 30
+play: 645 hold Down 4
+play: 760 hold shift 30
+play: 765 hold Up 4
+play: 880 right 190 265
+play: 1060 hold Escape 4

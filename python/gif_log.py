@@ -315,42 +315,294 @@ def key_code(k):
 
 
 def read_recipe(name):
-    """recipes/<name>.txt: file:, seconds:, and play: lines (frame of the recording, then what):
-         play: 0 hold Left 90      a key held for 90 frames (a tap: 4 frames)
-         play: 200 click 360 270   a click there (the window is 720 x 540)
-         play: 260 move 100 100    the mouse goes there
-         play: 300 type hello      typed, a key a frame
+    """recipes/<name>.txt: file: (a Vibecode3D card, played through the bench host) OR stack: (an ordinary stack:
+       .livecode / .oxtstack / .livecodescript, or a harvest folder), seconds:, and play: lines (frame of the
+       recording, then what):
+         play: 0 hold Left 90         a key held for 90 frames (a tap: 4 frames); hold shift N = Shift held down
+         play: 200 click 360 270      a click there (a card: the window is 720 x 540; a stack: its own card size)
+         play: 200 click button "Go"  a click on that control's middle (stacks and cards)
+         play: 260 move 100 100       the mouse goes there
+         play: 300 type hello         typed, a key a frame
+       stacks only:
+         play: 400 drag 100 100 300 200 30   pressed at the first point, moved to the second in 30 frames, let go
+         play: 500 down 100 100 / up 120 100  the mouse pressed / let go there
+         play: 600 wheel 300 200 2    the wheel turned there (2 notches up; -2 down)
+         play: 700 right 300 200      a right click there
+       settle: frames a stack runs before the recording (default 30: it opens, sizes itself, draws)
+       menu: frames a popup menu the stack shows stays open in the recording (default 60), then it closes with no
+             pick; play lines in those frames are skipped (the handler that showed it waits, as in LiveCode)
        check: an xTalk expression read at the end (the tool's own state), kept in timings.jsonl and on the page"""
     path = os.path.join(RECIPES, name + '.txt')
-    d = {'name': name, 'holds': [], 'clicks': {}, 'moves': {}, 'types': {}, 'seconds': None}
+    d = {'name': name, 'holds': [], 'clicks': {}, 'moves': {}, 'types': {}, 'seconds': None, 'downs': {},
+         'ups': {}, 'wheels': {}, 'rights': {}, 'drags': [], 'shift': [], 'settle': 30, 'menu': 60}
     for n, line in enumerate(open(path, encoding='utf-8'), 1):
         line = line.split('#', 1)[0].rstrip()
         if not line.strip():
             continue
         k, _, v = line.partition(':')
         k, v = k.strip().lower(), v.strip()
-        if k == 'file':
-            d['file'] = v if os.path.isabs(v) else os.path.join(PROJECTS, v)
+        if k in ('file', 'stack'):
+            d[k] = os.path.expanduser(v) if os.path.isabs(os.path.expanduser(v)) else os.path.join(PROJECTS, v)
         elif k == 'seconds':
             d['seconds'] = float(v)
+        elif k in ('settle', 'menu'):
+            d[k] = int(v)
         elif k in ('title', 'what', 'check'):
             d[k] = v
         elif k == 'play':
             w = v.split()
             at, what = int(w[0]), w[1].lower()
-            if what == 'hold':
-                d['holds'].append((at, at + int(w[3]) if len(w) > 3 else at + 4, key_code(w[2])))
-            elif what in ('click', 'move'):
-                d[what + 's'][at] = (int(w[2]), int(w[3]))
-            elif what == 'type':
-                d['types'][at] = v.split(None, 2)[2] if len(w) > 2 else ''
-            else:
-                raise SystemExit('%s line %d: play: <frame> hold|click|move|type ...' % (path, n))
+            try:
+                if what == 'hold' and w[2].lower() == 'shift':
+                    d['shift'].append((at, at + int(w[3]) if len(w) > 3 else at + 4))
+                elif what == 'hold':
+                    d['holds'].append((at, at + int(w[3]) if len(w) > 3 else at + 4, key_code(w[2])))
+                elif what == 'click' and not w[2].lstrip('-').isdigit():
+                    d['clicks'][at] = v.split(None, 2)[2]          # a control: its middle, found when clicked
+                elif what in ('click', 'move', 'down', 'up', 'right'):
+                    d[what + 's'][at] = (int(w[2]), int(w[3]))
+                elif what == 'drag':
+                    d['drags'].append((at, int(w[6]) if len(w) > 6 else 20, (int(w[2]), int(w[3])),
+                                       (int(w[4]), int(w[5]))))
+                elif what == 'wheel':
+                    d['wheels'][at] = (int(w[2]), int(w[3]), float(w[4]) if len(w) > 4 else 1)
+                elif what == 'type':
+                    d['types'][at] = v.split(None, 2)[2] if len(w) > 2 else ''
+                else:
+                    raise ValueError
+            except (ValueError, IndexError):
+                raise SystemExit('%s line %d: play: <frame> hold|click|move|type|drag|down|up|wheel|right ...'
+                                 % (path, n))
         else:
-            raise SystemExit('%s line %d: unknown key %r (title, what, file, seconds, check, play)' % (path, n, k))
-    if not os.path.isfile(d.get('file', '')):
-        raise SystemExit('%s: file not found: %s' % (path, d.get('file')))
+            raise SystemExit('%s line %d: unknown key %r (title, what, file, stack, seconds, settle, check, play)'
+                             % (path, n, k))
+    if ('file' in d) == ('stack' in d):
+        raise SystemExit('%s: give file: (a Vibecode3D card) or stack: (an ordinary stack), one of them' % path)
+    if 'file' in d and not os.path.isfile(d['file']):
+        raise SystemExit('%s: file not found: %s' % (path, d['file']))
+    if 'stack' in d and not os.path.exists(d['stack']):
+        raise SystemExit('%s: stack not found: %s' % (path, d['stack']))
+    if 'file' in d and (d['downs'] or d['ups'] or d['wheels'] or d['rights'] or d['drags'] or d['shift']):
+        raise SystemExit('%s: drag, down, up, wheel, right and hold shift are for stack: recipes' % path)
     return d
+
+
+# ------------------------------------------------------------------ plain stacks (stack: recipes)
+def harvest_folder(name):
+    return os.path.join(OUT, '_work', 'harvest_' + name)
+
+
+def win_path(p):
+    """a WSL path as LiveCode on Windows reads it (//wsl$/<distro>/...); a Windows path stays"""
+    if p.startswith('/mnt/') and len(p) > 6 and p[6] in '/':
+        return p[5].upper() + ':' + p[6:]
+    return '//wsl$/%s%s' % (os.environ.get('WSL_DISTRO_NAME', 'Ubuntu'), p)
+
+
+def harvest(name, recipe):
+    """a stack file -> a fresh harvest in the log's _work folder (lcmcp harvest, LiveCode reads it; the stack's
+    own handlers do not run). One at a time: lcmcp is shared. A harvest folder in the recipe is used as it is."""
+    src = recipe['stack']
+    if os.path.isfile(os.path.join(src, 'manifest.json')):
+        return src
+    out = harvest_folder(name)
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    lcmcp = os.path.join(PROJECTS, 'LIB_MCP', 'tools', 'lcmcp')
+    try:
+        p = subprocess.run([lcmcp, '--standalone', 'harvest', win_path(src), out], capture_output=True, text=True,
+                           timeout=180)
+        ok = p.returncode == 0 and os.path.isfile(os.path.join(out, 'manifest.json'))
+        why = '' if ok else (p.stdout + p.stderr).strip().splitlines()[-1:] or ['lcmcp gave nothing']
+    except (OSError, subprocess.SubprocessError) as e:
+        ok, why = False, [str(e)]
+    if not ok:
+        print('harvest of %s failed: %s' % (name, why[0]), flush=True)
+        return None
+    return out
+
+
+ARROW_NAMES = {65361: 'left', 65362: 'up', 65363: 'right', 65364: 'down'}
+TYPED = {32: ' ', 65293: '\n', 65289: '\t', 65288: '\b'}
+
+
+def stack_key(rt, code):
+    """a key pressed in a stack, the way the window sends it: rawKeyDown, then keyDown (a character) or arrowKey"""
+    if code in TYPED or 32 < code < 127:
+        rt.type_char(TYPED.get(code, chr(code)))
+    elif not rt.raw_key(code) and code in ARROW_NAMES:
+        rt.special_key(ARROW_NAMES[code])
+
+
+def one_stack(name, fps, width, recipe):
+    """an ordinary stack (Project Map, Priority Tube, ...) opened hidden from its harvest, played by its recipe.
+    Reads go to the real files (it shows today's board); writes stay in the log's _work folder."""
+    import random
+    import numpy as np
+    import bench_xt3d as B
+    from xtalk import interp
+    from xtalk.interp import Interp
+    from xtalk.stack import StackRuntime
+    from xtalk.stack.view import View, rl
+    random.seed(S['seed'])
+    Interp.CATCH_LOG = []
+    r = {'kind': 'tool', 'name': name, 'category': 'tools', 'stack': True, 'renderer': renderer()}
+    src = recipe['stack']
+    folder = src if os.path.isfile(os.path.join(src, 'manifest.json')) else harvest_folder(name)
+    if not os.path.isfile(os.path.join(folder, 'manifest.json')):
+        r['crash'] = 'no harvest of %s (lcmcp harvest failed: is LiveCode there?)' % src
+        return r
+    real = json.load(open(os.path.join(folder, 'manifest.json'), encoding='utf-8')).get('sourceFile') \
+        if folder == src else win_path(src)
+    files = os.path.join(OUT, '_work', 'files_' + name)
+    shutil.rmtree(files, ignore_errors=True)
+    os.makedirs(files)
+    rt = StackRuntime(folder, files_dir=files, real_folders=True)
+    if real:
+        rt.harvest.main.filename = real                   # the stack finds its own folder (board.txt, items.txt)
+    rt.start_programs = False                             # shell() and launch start nothing
+    clock = {'ms': B.START_MS}
+
+    def test_clock():
+        clock['ms'] = max(clock['ms'] + B.READ_MS, B.START_MS + rt.clock)
+        return clock['ms']
+    interp.CLOCK[0] = test_clock
+    v = View(rt, hidden=True)
+    v.panel = False                                       # no script-error box in the picture (errors: the row)
+    every = max(1, round(60 / fps))
+    gif = Gif(os.path.join(OUT, 'tools', name + '.gif'), round(60 / every), width)
+    rec_frames = int((recipe['seconds'] or S['seconds']) * 60)
+    ms, lit = [], []
+    try:
+        rt.open()
+    except Exception as e:                                # noqa: BLE001
+        r['crash'] = '%s: %s' % (type(e).__name__, e)
+    r['start_s'] = round(time.perf_counter() - T_PROC, 2)
+    mouse = (0, 0)
+    drag_at = {}                                          # frame -> ('down'|'move'|'up', (x, y))
+    for at, n, (x1, y1), (x2, y2) in recipe['drags']:
+        drag_at[at] = ('down', (x1, y1))
+        for k in range(1, n + 1):
+            drag_at[at + k] = ('move', (round(x1 + (x2 - x1) * k / n), round(y1 + (y2 - y1) * k / n)))
+        drag_at[at + n + 1] = ('up', (x2, y2))
+    held, down_on = [], None
+    total = recipe['settle'] + rec_frames
+    st = {'i': 0, 'prev': None, 'changed': 0, 'menus': 0}
+
+    def draw_grab(tick):
+        """one frame drawn (menus and dialogs too: the panel is off), grabbed when it is a GIF frame"""
+        rec = st['i'] - recipe['settle']
+        v.follow_stack_size()
+        t = time.perf_counter()
+        rl.begin_drawing()
+        v.draw_card()
+        v.draw_panel()
+        shot = screen_bytes(rl, rl.ffi, rl.load_image_from_screen) if rec >= 0 and rec % every == 0 else None
+        rl.end_drawing()
+        if tick:
+            rt.tick(B.FRAME_MS)
+        if rec >= 0:
+            ms.append((time.perf_counter() - t) * 1000)
+        if shot:
+            gif.add(*shot)
+            px = np.frombuffer(shot[2], np.uint8).reshape(-1, 4)[:, :3]
+            lit.append(float(np.count_nonzero(px.max(axis=1) > 24)) / max(1, len(px)))
+            if st['prev'] is not None and (st['prev'].shape != px.shape or bool(np.any(st['prev'] != px))):
+                st['changed'] += 1
+            st['prev'] = px
+        st['i'] += 1
+
+    def menu_shown(items, x, y):
+        """a script shows a popup menu (its handler waits): recorded open for recipe menu: frames, then closed
+        with no pick. The recipe's play lines that fall in those frames are skipped (the menu has the mouse)."""
+        st['menus'] += 1
+        v.menu = {'items': items, 'x': x, 'y': y, 'pick': None, 'done': False}
+        try:
+            for _ in range(recipe['menu']):
+                if st['i'] >= total:
+                    break
+                draw_grab(False)                          # the handler is paused: no messages, no timers
+        finally:
+            v.menu = None
+            rt.swallow_up = False
+            rt.button_down = False
+            rt.pressed = None
+        return None
+    rt.on_menu = menu_shown
+    try:
+        while st['i'] < total:
+            i = st['i']
+            rec = i - recipe['settle']                    # < 0: settling, not recorded, nothing played
+            if 'crash' in r:
+                break
+            if rec >= 0:
+                now = [c for a, b, c in recipe['holds'] if a <= rec < b]
+                for c in now:
+                    if c not in held:
+                        stack_key(rt, c)
+                held = now
+                rt.keys_down = {'shiftkey'} if any(a <= rec < b for a, b in recipe['shift']) else set()
+                rt.held_codes = list(now) + ([65505] if rt.keys_down else [])
+                for ch in recipe['types'].get(rec, ''):
+                    rt.type_char(ch)
+                if rec in recipe['moves']:
+                    mouse = recipe['moves'][rec]
+                    rt.mouse_move(*mouse)
+                if rec in recipe['clicks']:
+                    c = recipe['clicks'][rec]
+                    if isinstance(c, str):
+                        c = tuple(int(x) for x in rt.host.resolve(c).loc)
+                    mouse = c
+                    rt.mouse_move(*mouse)
+                    rt.click(mouse)
+                if rec in recipe['rights']:
+                    mouse = recipe['rights'][rec]
+                    rt.mouse_move(*mouse)
+                    o = rt.mouse_down(mouse[0], mouse[1], 3)
+                    rt.mouse_up(mouse[0], mouse[1], 3, down_on=o)
+                if rec in recipe['downs'] or drag_at.get(rec, ('',))[0] == 'down':
+                    mouse = recipe['downs'].get(rec) or drag_at[rec][1]
+                    rt.mouse_move(*mouse)
+                    rt.last_down = None
+                    down_on = rt.mouse_down(*mouse)
+                if drag_at.get(rec, ('',))[0] == 'move':
+                    mouse = drag_at[rec][1]
+                    rt.mouse_move(*mouse)
+                if rec in recipe['ups'] or drag_at.get(rec, ('',))[0] == 'up':
+                    mouse = recipe['ups'].get(rec) or drag_at[rec][1]
+                    rt.mouse_move(*mouse)
+                    rt.mouse_up(mouse[0], mouse[1], down_on=down_on)
+                    down_on = None
+                if rec in recipe['wheels']:
+                    x, y, amount = recipe['wheels'][rec]
+                    mouse = (x, y)
+                    rt.mouse_move(x, y)
+                    o = rt.control_at(x, y)
+                    if not rt.wheel(o, amount) and o is not None and o.type == 'field':
+                        rt.scroll_field(o, -amount * rt.field_metrics(o)[1] * 3)
+            if st['i'] < total:                           # (a menu shown just now may have used up the time)
+                draw_grab(True)
+            if rt.closed:
+                r['closed_at'] = i
+                break
+    except Exception as e:                                # noqa: BLE001
+        r['crash'] = '%s: %s' % (type(e).__name__, e)
+    finally:
+        if recipe.get('check'):
+            try:
+                r['check'] = str(rt.eval(recipe['check']))[:300]
+            except Exception as e:                        # noqa: BLE001
+                r['check'] = 'check failed: %s' % e
+        size = gif.close()
+        v.close()
+    errs = list(rt.load_errors) + list(rt.errors)
+    r.update({'frames': recipe['settle'] + rec_frames, 'load_frames': recipe['settle'], 'gif_frames': gif.n,
+              'wrong_size': gif.wrong, 'gif_bytes': size, 'size': list(gif.size or ()), 'ms_median': pct(ms, .5),
+              'ms_p90': pct(ms, .9), 'errors': len(errs), 'lit_min': round(min(lit), 3) if lit else 0,
+              'frames_changed': st['changed'], 'menus_shown': st['menus'],
+              'first_error': ' '.join(str(x) for x in errs[0])[:300] if errs else '',
+              'gif': os.path.relpath(gif.path, OUT) if size else ''})
+    return r
 
 
 def one_game(name, seconds, fps, width, recipe=None):
@@ -427,6 +679,8 @@ def one_game(name, seconds, fps, width, recipe=None):
             rt.held_codes, rt.keys_down, rt.buttons_down = list(now), set(), set()
             if recipe and state == 'play' and rec in recipe['clicks']:
                 mouse = recipe['clicks'][rec]
+                if isinstance(mouse, str):                # a control by name: its middle
+                    mouse = tuple(int(x) for x in rt.host.resolve(mouse).loc)
                 rt.mouse_move(*mouse)
                 rt.mouse_down(mouse[0], mouse[1], 1)
                 rt.mouse_up(mouse[0], mouse[1], 1)
@@ -547,6 +801,9 @@ def batch(kind_names):
     from concurrent.futures import ThreadPoolExecutor
     have = done_rows()
     todo = [(k, n) for k, n in kind_names if not have.get((k, n), {}).get('gif')]
+    for k, n in todo:                                     # plain stacks: a fresh harvest each, one at a time
+        if k == 'tool' and 'stack' in read_recipe(n):
+            harvest(n, read_recipe(n))
     print('%s: %d to record (%d already done), %d at a time' % (
         os.path.basename(OUT), len(todo), len(kind_names) - len(todo), S['jobs']), flush=True)
     n = 0
@@ -573,7 +830,9 @@ def line_of(d):
     if d.get('crash') and not d.get('gif'):
         return 'NO GIF: ' + d['crash'][:120]
     s = 'start %.1fs' % d.get('start_s', 0)
-    if d['kind'] in ('game', 'tool'):
+    if d.get('stack'):
+        s += ', a stack (%d frames changed, %d menus, lit %.0f%% at least)' % (d.get('frames_changed', 0), d.get('menus_shown', 0), 100 * d.get('lit_min', 0))
+    elif d['kind'] in ('game', 'tool'):
         s += ', plays after %d frames (%.1fs here)' % (d.get('load_frames', 0), d.get('load_s', 0))
         if d.get('never_seemed_to_play'):
             s += ' NEVER SEEMED TO PLAY'
@@ -628,7 +887,9 @@ def card_html(d, E, prefix):
         '<div class="bad">no GIF: %s</div>' % E(d.get('crash', '?')[:200])
     slow = d.get('ms_median', 0) > 16.7
     st = 'start %.1f s' % d.get('start_s', 0)
-    if d['kind'] in ('game', 'tool'):
+    if d.get('stack'):
+        st += ' &middot; a stack, opened hidden'
+    elif d['kind'] in ('game', 'tool'):
         st += ' &middot; plays after %.1f s of game time' % (d.get('load_frames', 0) / 60.0)
         if d.get('never_seemed_to_play'):
             st += ' <span class="bad">(never seemed to play)</span>'
@@ -791,6 +1052,8 @@ def main(a):
         S.update(read_settings(settings_path))
         if kind == 'example':
             d = one_example(name, S['seconds'], S['fps'], S['width'], S['example_play'] == 'still')
+        elif kind == 'tool' and 'stack' in read_recipe(name):
+            d = one_stack(name, S['fps'], S['width'], read_recipe(name))
         else:
             d = one_game(name, S['seconds'], S['fps'], S['width'], read_recipe(name) if kind == 'tool' else None)
         print(json.dumps(d), flush=True)

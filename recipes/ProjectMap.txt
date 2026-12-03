@@ -1,0 +1,19 @@
+# Project Map: the LIB_ARRAY as a board of parts and chips (LIB_DEV/ProjectMap; recorded from a fresh harvest,
+# hidden; moved parts and notes are saved into the log's _work folder, never into the real positions.txt)
+title: Project Map
+what: the board of every LIB: the wheel zooms, a drag on the board pans, F fits, a click opens a part, B the blockers
+stack: LIB_DEV/ProjectMap/ProjectMap.oxtstack
+seconds: 20
+check: the rect of control "P:xt3d"
+
+# the window is 1500 x 900 (the panel on the right from x 1170); empty board at 1100,400 before the moves
+play: 30 wheel 600 400 2
+play: 120 drag 1100 400 800 450 60
+play: 260 wheel 600 400 -3
+play: 360 hold f 4
+play: 460 click control "P:xt3d"
+play: 640 click 1100 650
+play: 720 hold b 4
+play: 860 hold b 4
+play: 940 hold 0 4
+play: 1000 drag 1100 650 900 600 60
