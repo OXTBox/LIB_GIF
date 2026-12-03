@@ -7,7 +7,12 @@ short GIF, with a page to look at them all.
 - `ABOUT.md`              every way we read, show and save GIFs, by engine, with where to find each
 - `python/gif_log.py`     the GIF Log maker (moved here from xtalk_py's tools/gif_gallery.py)
 - `settings/`             one settings file a gallery: which lists, seconds, frames a second, width, the play
+- `tests/same_twice.sh`   records the same settings twice and compares every GIF (5 of 5 the same, 2 Dec)
 - `GIF_LOGS/`             what it records: one folder a run, GIF_LOG_<MM_DD_YYYY>-NNNN (local only, never in git)
+
+Run it: `LIB_BAT/gif_log.bat check_small` (Windows) or `LIB_BAT/gif_log.sh check_small` (WSL); no name = the
+Giant GIF Gallery settings (all 227 raylib examples + 67 games, about half an hour). Needs ffmpeg.exe on the
+Windows PATH and xtalk_py beside this folder.
 
 Licence: the Python tool is MIT (`python/LICENSE`); any xTalk library here is GPL-3.0 (`LICENSE`), as our other LIBs.
 Copyright (c) 2026 xAction.
