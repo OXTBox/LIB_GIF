@@ -595,6 +595,8 @@ def one_stack(name, fps, width, recipe):
                 r['check'] = 'check failed: %s' % e
         size = gif.close()
         v.close()
+        r['wrote'] = sorted(os.path.relpath(os.path.join(a, f), files).replace('elsewhere' + os.sep, '', 1)
+                            for a, _, fs in os.walk(files) for f in fs)[:20]     # the files it saved (sandboxed)
     errs = list(rt.load_errors) + list(rt.errors)
     r.update({'frames': recipe['settle'] + rec_frames, 'load_frames': recipe['settle'], 'gif_frames': gif.n,
               'wrong_size': gif.wrong, 'gif_bytes': size, 'size': list(gif.size or ()), 'ms_median': pct(ms, .5),
