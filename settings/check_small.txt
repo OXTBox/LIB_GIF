@@ -1,10 +1,13 @@
-# The check of LIB_GIF itself (tube f1-01): 3 examples + 2 games (Thrmnlra answers its questions first).
+# The check of LIB_GIF itself (tube f1-01): 5 examples (two draw random numbers: raylib's and xTalk's) + 2 games (Thrmnlra answers its questions first).
 # Run it twice: the GIFs should be the same both times (tests/same_twice.sh).
 
-title: GIF Log check (3 examples, 2 games)
+# the log folder: GIF_LOGS/<output>_<MM_DD_YYYY>-NNNN (NNNN counts up over the logs of this name)
+output: GIF_CHECK
+
+title: GIF Log check (5 examples, 2 games)
 
 # which items: all, none, or names with commas between (examples: core_basic_window, ...; games: Thrmnlra, ...)
-examples: core_basic_window, textures_gif_player, shapes_bouncing_ball
+examples: core_basic_window, textures_gif_player, shapes_bouncing_ball, core_random_values, shapes_simple_particles
 games: Thrmnlra, DotMazeLean
 
 # the recording

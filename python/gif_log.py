@@ -13,9 +13,10 @@ The settings file (plain "key: value" lines, # notes) says everything a run does
 same GIFs every time (game time is fixed at 1/60 s a frame and every random seed is fixed). See
 settings/giant_gallery.txt for every key.
 
-Every run makes (or carries on) one folder in GIF_LOGS/ named GIF_LOG_<MM_DD_YYYY>-NNNN, NNNN counting up over all
-logs. Inside: settings.txt (the settings it was made with), examples/<category>/<name>.gif, games/<name>.gif,
-timings.jsonl (one line an item), index.html, TIMINGS.md, and DONE when every item is recorded.
+Every run makes (or carries on) one folder in GIF_LOGS/ named <output>_<MM_DD_YYYY>-NNNN (output: GIF_LOG unless the
+settings say otherwise), NNNN counting up over all logs of that name. Inside: settings.txt (the settings it was made with), examples/<category>/<name>.gif, games/<name>.gif,
+timings.jsonl (one line an item), index.html, TIMINGS.md, and DONE when every item has its GIF (until then the next
+run with the same settings carries on and tries again what failed).
 GIF_LOGS/ is never in git: raylib's example pictures are CC-BY-NC, and a full log is about 400 MB.
 
 How a recording is made
@@ -55,7 +56,7 @@ S = {}                       # the settings of this run (read_settings)
 # ------------------------------------------------------------------ settings
 DEFAULTS = {'title': 'GIF Log', 'examples': 'none', 'games': 'none', 'seconds': '15', 'fps': '15', 'width': '480',
             'jobs': '2', 'timeout': '900', 'renderer': 'gpu', 'example_play': 'play', 'game_play': 'survey',
-            'load_cap': '1800', 'seed': '1'}
+            'load_cap': '1800', 'seed': '1', 'output': 'GIF_LOG'}
 NUMBERS = {'seconds': float, 'fps': int, 'width': int, 'jobs': int, 'timeout': int, 'load_cap': int, 'seed': int}
 
 
@@ -100,21 +101,22 @@ def names_of(value, every):
     return [os.path.basename(x.strip()) for x in v.split(',') if x.strip()]
 
 
-def log_folders():
-    return sorted((p for p in glob.glob(os.path.join(LOGS, 'GIF_LOG_*-[0-9][0-9][0-9][0-9]')) if os.path.isdir(p)),
-                  key=lambda p: int(p[-4:]))
+def log_folders(stem='*'):
+    """the logs named <stem>_<MM_DD_YYYY>-NNNN, oldest number first (stem * = every log)"""
+    pat = os.path.join(LOGS, stem + '_[0-9][0-9]_[0-9][0-9]_[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]')
+    return sorted((p for p in glob.glob(pat) if os.path.isdir(p)), key=lambda p: (os.path.basename(p)[:-16], int(p[-4:])))
 
 
 def new_log_folder():
-    last = max([int(p[-4:]) for p in log_folders()] + [0])
-    path = os.path.join(LOGS, 'GIF_LOG_%s-%04d' % (time.strftime('%m_%d_%Y'), last + 1))
+    last = max([int(p[-4:]) for p in log_folders(S['output'])] + [0])
+    path = os.path.join(LOGS, '%s_%s-%04d' % (S['output'], time.strftime('%m_%d_%Y'), last + 1))
     os.makedirs(path)
     return path
 
 
 def choose_log(settings_text, force_new):
     """the newest log when it is unfinished and was made with the same settings; otherwise a new one"""
-    folders = log_folders()
+    folders = log_folders(S['output'])
     if folders and not force_new:
         last = folders[-1]
         try:
@@ -475,10 +477,11 @@ def batch(kind_names):
                 f.write(json.dumps(d) + '\n')
             print('%3d/%d %-7s %-38s %s' % (n, len(todo), d['kind'], d['name'], line_of(d)), flush=True)
     rows = done_rows()
-    if all((k, n) in rows for k, n in kind_names):          # every item tried: this log is finished
-        bad = [n for k, n in kind_names if not rows[(k, n)].get('gif')]
-        open(os.path.join(OUT, 'DONE'), 'w').write('%s\n%d items, %d without a GIF%s\n' % (
-            time.strftime('%Y-%m-%d %H:%M'), len(kind_names), len(bad), (': ' + ', '.join(bad)) if bad else ''))
+    bad = [n for k, n in kind_names if not rows.get((k, n), {}).get('gif')]
+    if not bad:                                           # every item has its GIF: this log is finished
+        open(os.path.join(OUT, 'DONE'), 'w').write('%s\n%d items\n' % (time.strftime('%Y-%m-%d %H:%M'), len(kind_names)))
+    else:                                                 # the next run with these settings tries them again
+        print('%d without a GIF (run again to retry them, --new for a new log): %s' % (len(bad), ', '.join(bad)))
     page()
 
 
@@ -542,6 +545,8 @@ def page():
     open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write('\n'.join(out))
     timings_md(rows, order, groups)
     print('page:', os.path.join(OUT, 'index.html'))
+    if OUT.startswith('/home/'):
+        print('  from Windows: \\\\wsl$\\Ubuntu' + os.path.join(OUT, 'index.html').replace('/', '\\'))
 
 
 def timings_md(rows, order, groups):

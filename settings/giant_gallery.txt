@@ -2,6 +2,9 @@
 # Run:  ~/projects/xtalk_py/.venv/bin/python -I python/gif_log.py settings/giant_gallery.txt
 # Same settings, same GIFs: game time is fixed (1/60 s a frame) and so is every random seed.
 
+# the log folder: GIF_LOGS/<output>_<MM_DD_YYYY>-NNNN (NNNN counts up over the logs of this name)
+output: GIF_LOG
+
 title: Giant GIF Gallery
 
 # which items: all, none, or names with commas between (examples: core_basic_window, ...; games: Thrmnlra, ...)

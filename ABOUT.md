@@ -99,17 +99,20 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
 - **Run**: `LIB_BAT/gif_log.bat check_small` (Windows) or `LIB_BAT/gif_log.sh check_small` (WSL); no name =
   `giant_gallery`. Or `~/projects/xtalk_py/.venv/bin/python -I python/gif_log.py settings/<file>.txt`.
   `gif_log.py list` shows the logs; `gif_log.py page GIF_LOG_...` makes a page again.
-- **Settings** (`settings/*.txt`, every key explained in `giant_gallery.txt`): title; which examples and games
+- **Settings** (`settings/*.txt`, every key explained in `giant_gallery.txt`): output name; title; which examples and games
   (all, none, or names); seconds; frames a second; width; the play (examples: play/still, games:
-  survey/still); answers for games that ask questions first (Thrmnlra); load cap; seed; jobs; timeout; renderer.
-- **Output**: `GIF_LOGS/GIF_LOG_<MM_DD_YYYY>-NNNN/` (NNNN counts up over all logs): `settings.txt` as used,
+  survey/still: a choice of our built-in plays, not a script you write); answers for games that ask questions first (Thrmnlra); load cap; seed; jobs; timeout; renderer.
+- **Output**: `GIF_LOGS/<output>_<MM_DD_YYYY>-NNNN/` (`GIF_LOG` for galleries, `GIF_CHECK` for the check;
+  NNNN counts up over the logs of that name): `settings.txt` as used,
   `examples/<category>/<name>.gif`, `games/<name>.gif`, `timings.jsonl`, `index.html`, `TIMINGS.md`, `DONE`.
-  A run carries on the newest log when it is unfinished and has the same settings (`--new` = always a new one).
+  A run carries on the newest log when it is unfinished (an item without its GIF) and has the same settings, and
+  tries again what failed (`--new` = always a new one). `DONE` = every item has its GIF.
   `GIF_LOGS/` is never in git: raylib's example pictures are CC-BY-NC, and the size.
 - **Same GIFs every run**: game time is 1/60 s a frame whatever the machine does; Python's and raylib's random
   seeds are fixed (`seed`); the FPS counter some examples draw shows 60 (game time), the real speed is printed
-  beside each GIF instead. Checked: `tests/same_twice.sh` records `check_small` twice: 5 of 5 GIFs byte for
-  byte the same (2 Dec). Timings differ from run to run (they are measurements).
+  beside each GIF instead. Checked 2 Dec: `tests/same_twice.sh` records `check_small` twice: 7 of 7 GIFs byte for
+  byte the same, two of them drawing random numbers (core_random_values: raylib's; shapes_simple_particles:
+  xTalk's `random`); with seed 2 those two come out different, so the seed really steers them. Timings differ from run to run (they are measurements).
 - **How**: each item in its own process; frames piped raw into ffmpeg.exe (Windows, on the PATH, or
   `XTALK_FFMPEG`): `palettegen=stats_mode=diff` + `paletteuse=dither=bayer`; games wait until they really play
   (loading screen gone, picture lit and moving), Return + Space past title screens, then record.
@@ -117,7 +120,7 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
   `tools/xt3d_game_check.py`), the bridge's `examples_xt`, and `LIB_GAMES/Vibecode3D_Games`.
 
 ## Gaps and ideas (not done)
-- Python window: animated stack images (frameCount, currentFrame, repeatCount, palindromeFrames): x1-20.
+- Python window: animated stack images (found by reading view.py, not by a run) (frameCount, currentFrame, repeatCount, palindromeFrames): x1-20.
 - XT has no animated GIF writer: an xTalk one could take `export snapshot` frames to ffmpeg, or call the bridge's
   msf_gif when xt3d is loaded.
 - Next in the tube: f1-02 (where the Giant Gallery lives: ask first), f1-03 Sequence Launcher, f1-04 smaller

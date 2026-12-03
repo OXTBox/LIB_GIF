@@ -14,4 +14,4 @@ while read -r f; do
     if cmp -s "$A/$f" "$B/$f"; then same=$((same+1)); else diff=$((diff+1)); echo "DIFFERENT: $f"; fi
 done < <(cd "$A" && find . -name '*.gif' | sort)
 echo "$(basename "$A") vs $(basename "$B"): $same the same, $diff different"
-[ "$diff" -eq 0 ]
+[ "$same" -gt 0 ] && [ "$diff" -eq 0 ]
