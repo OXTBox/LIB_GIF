@@ -56,7 +56,8 @@ S = {}                       # the settings of this run (read_settings)
 # ------------------------------------------------------------------ settings
 DEFAULTS = {'title': 'GIF Log', 'examples': 'none', 'games': 'none', 'seconds': '15', 'fps': '15', 'width': '480',
             'jobs': '2', 'timeout': '900', 'renderer': 'gpu', 'example_play': 'play', 'game_play': 'survey',
-            'load_cap': '1800', 'seed': '1', 'output': 'GIF_LOG', 'tools': 'none'}
+            'load_cap': '1800', 'seed': '1', 'output': 'GIF_LOG', 'tools': 'none', 'categories': 'all',
+            'styles': 'all'}
 NUMBERS = {'seconds': float, 'fps': int, 'width': int, 'jobs': int, 'timeout': int, 'load_cap': int, 'seed': int}
 
 
@@ -583,53 +584,130 @@ def line_of(d):
 
 
 # ------------------------------------------------------------------ the page
+TAGS = os.path.join(HERE, 'tags', 'game_styles.txt')
+PAGE_MAX = 30                # GIFs on one page at most: a bigger group is split into parts
+
+
+def game_styles():
+    """tags/game_styles.txt: game -> [styles] (a trailing ? = a guess still to check: shown, the ? kept off)"""
+    st = {}
+    if os.path.isfile(TAGS):
+        for line in open(TAGS, encoding='utf-8'):
+            line = line.split('#', 1)[0].rstrip()
+            if '\t' in line:
+                name, styles = line.split('\t', 1)
+                st[name.strip()] = [x.strip().rstrip('?') for x in styles.split(',') if x.strip()]
+    return st
+
+
+def page_groups(rows):
+    """[(section, group, [rows])]: raylib categories, game styles, all games A-Z, tools"""
+    cats, styles, games, tools = {}, {}, [], []
+    tags = game_styles()
+    for d in rows.values():
+        if d['kind'] == 'example':
+            cats.setdefault(d.get('category', '?'), []).append(d)
+        elif d['kind'] == 'tool':
+            tools.append(d)
+        else:
+            games.append(d)
+            for t in tags.get(d['name'], ['untagged']):
+                styles.setdefault(t, []).append(d)
+    out = [('raylib examples (xt3d), by category', c, cats[c]) for c in sorted(cats)]
+    out += [('games, by style', t, styles[t]) for t in sorted(styles, key=lambda t: (t in ('untagged', 'tests'), t.lower()))]
+    if games:
+        out.append(('games, A to Z', 'all games', games))
+    if tools:
+        out.append(('tools', 'tools', tools))
+    return out
+
+
+def card_html(d, E, prefix):
+    title = '%s / %s' % (d.get('category'), d['name']) if d['kind'] == 'example' else d['name']
+    img = ('<img loading="lazy" src="%s%s">' % (prefix, E(d['gif'].replace(os.sep, '/')))) if d.get('gif') else \
+        '<div class="bad">no GIF: %s</div>' % E(d.get('crash', '?')[:200])
+    slow = d.get('ms_median', 0) > 16.7
+    st = 'start %.1f s' % d.get('start_s', 0)
+    if d['kind'] in ('game', 'tool'):
+        st += ' &middot; plays after %.1f s of game time' % (d.get('load_frames', 0) / 60.0)
+        if d.get('never_seemed_to_play'):
+            st += ' <span class="bad">(never seemed to play)</span>'
+    st += ' &middot; <span class="%s">%.1f ms a frame</span>' % ('slow' if slow else '', d.get('ms_median', 0))
+    if d.get('errors'):
+        st += ' &middot; <span class="bad" title="%s">%d script errors</span>' % (E(d.get('first_error', '')), d['errors'])
+    if d.get('check'):
+        st += '<br>at the end: %s' % E(d['check'])
+    return '<div class="c"><div class="n">%s</div>%s<div class="s">%s</div></div>' % (E(title), img, st)
+
+
+STYLE = ('body{background:#111;color:#ddd;font:14px Segoe UI,sans-serif;margin:16px}h1,h2{color:#8cf}'
+         'a{color:#8cf}.g{display:flex;flex-wrap:wrap;gap:12px}.c{background:#1c1c1c;border:1px solid #333;'
+         'padding:6px;width:490px}.c img{width:480px;display:block;background:#000;min-height:120px}'
+         '.n{font-weight:bold;margin:4px 0}.s{color:#aaa;font-size:12px}.bad{color:#f88}.slow{color:#fc6}'
+         'nav a{margin-right:12px}.cover{width:240px}.cover img{width:230px;min-height:60px}'
+         '.cover .n{font-size:15px}')
+
+
 def page():
+    """index.html (a card a group, its first GIF as cover) + pages/<group>[_N].html, at most PAGE_MAX GIFs each"""
     rows = done_rows()
     if not rows:
         print('nothing recorded yet')
         return
+    import html
+    E = html.escape
+    pages = []                                        # (section, label, file, rows)
+    for section, g, ds in page_groups(rows):
+        ds = sorted(ds, key=lambda d: d['name'].lower())
+        parts = max(1, -(-len(ds) // PAGE_MAX))
+        size = -(-len(ds) // parts)
+        slug = re.sub(r'[^A-Za-z0-9]+', '_', g).strip('_') or 'x'
+        if section.startswith('games, by'):
+            slug = 'style_' + slug
+        for i in range(parts):
+            part = ds[i * size:(i + 1) * size]
+            label = g if parts == 1 else '%s %d of %d (%s to %s)' % (g, i + 1, parts, part[0]['name'], part[-1]['name'])
+            pages.append((section, label, 'pages/%s%s.html' % (slug, '' if parts == 1 else '_%d' % (i + 1)), part))
+    os.makedirs(os.path.join(OUT, 'pages'), exist_ok=True)
+    for old in glob.glob(os.path.join(OUT, 'pages', '*.html')):
+        os.remove(old)
+    head = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>%s</title><style>' + STYLE + '</style></head><body>'
+    log = os.path.basename(OUT)
+    for i, (section, label, fn, ds) in enumerate(pages):
+        nav = ['<a href="../index.html">all groups</a>']
+        if i > 0:
+            nav.append('<a href="../%s">&larr; %s</a>' % (pages[i - 1][2], E(pages[i - 1][1])))
+        if i + 1 < len(pages):
+            nav.append('<a href="../%s">%s &rarr;</a>' % (pages[i + 1][2], E(pages[i + 1][1])))
+        out = [head % E('%s: %s' % (S['title'], label)), '<nav>%s</nav>' % ''.join(nav),
+               '<h1>%s</h1><p>%s &middot; %s &middot; %d GIFs</p><div class="g">' % (E(label), E(section), E(log), len(ds))]
+        out += [card_html(d, E, '../') for d in ds]
+        out.append('</div><nav>%s</nav></body></html>' % ''.join(nav))
+        open(os.path.join(OUT, fn), 'w', encoding='utf-8').write('\n'.join(out))
+    out = [head % E(S['title']), '<h1>%s</h1>' % E(S['title']),
+           '<p>%s: raylib examples, Vibecode3D games and our tools, played hidden in the Python engine (xtalk_py) and '
+           'recorded. The GIFs play at game speed (60 frames a second of game time); on each page <b>ms a frame</b> is '
+           'how long the Python engine really took: above 16.7 a shown window plays slower than the GIF (in '
+           '<span class="slow">yellow</span>). Game styles come from LIB_GIF/tags/game_styles.txt. Times: TIMINGS.md.'
+           '</p>' % E(log)]
+    section = None
+    for section_, label, fn, ds in pages:
+        if section_ != section:
+            if section is not None:
+                out.append('</div>')
+            out.append('<h2>%s</h2><div class="g">' % E(section_))
+            section = section_
+        cover = next((d for d in ds if d.get('gif')), None)
+        img = '<img loading="lazy" src="%s">' % E(cover['gif'].replace(os.sep, '/')) if cover else ''
+        out.append('<div class="c cover"><a href="%s"><div class="n">%s (%d)</div>%s</a></div>' % (fn, E(label), len(ds), img))
+    out.append('</div></body></html>')
+    open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write('\n'.join(out))
     groups = {}
     for d in rows.values():
         groups.setdefault(d.get('category', '?'), []).append(d)
     order = sorted(groups, key=lambda g: (g in ('games', 'tools'), g == 'tools', g))
-    import html
-    E = html.escape
-    out = ['<!DOCTYPE html><html><head><meta charset="utf-8"><title>%s</title><style>' % E(S['title']),
-           'body{background:#111;color:#ddd;font:14px Segoe UI,sans-serif;margin:16px}h1,h2{color:#8cf}',
-           'a{color:#8cf}.g{display:flex;flex-wrap:wrap;gap:12px}.c{background:#1c1c1c;border:1px solid #333;',
-           'padding:6px;width:490px}.c img{width:480px;display:block;background:#000;min-height:120px}',
-           '.n{font-weight:bold;margin:4px 0}.s{color:#aaa;font-size:12px}.bad{color:#f88}.slow{color:#fc6}',
-           'nav a{margin-right:10px}</style></head><body><h1>%s</h1>' % E(S['title']),
-           '<p>%s: raylib examples and Vibecode3D games, played hidden in the Python engine (xtalk_py) and recorded. ' % E(os.path.basename(OUT)) +
-           'The GIFs play at game speed (60 frames a second of game time); <b>ms a frame</b> is how long the Python '
-           'engine really took: above 16.7 a shown window plays slower than the GIF (in <span class="slow">yellow'
-           '</span>). Times: see TIMINGS.md.</p><nav>']
-    out += ['<a href="#%s">%s (%d)</a>' % (E(g), E(g), len(groups[g])) for g in order]
-    out.append('</nav>')
-    for g in order:
-        out.append('<h2 id="%s">%s</h2><div class="g">' % (E(g), E(g)))
-        for d in sorted(groups[g], key=lambda d: d['name'].lower()):
-            title = '%s / %s' % (g, d['name']) if d['kind'] == 'example' else d['name']
-            img = ('<img loading="lazy" src="%s">' % E(d['gif'].replace(os.sep, '/'))) if d.get('gif') else \
-                '<div class="bad">no GIF: %s</div>' % E(d.get('crash', '?')[:200])
-            slow = d.get('ms_median', 0) > 16.7
-            st = 'start %.1f s' % d.get('start_s', 0)
-            if d['kind'] in ('game', 'tool'):
-                st += ' &middot; plays after %.1f s of game time' % (d.get('load_frames', 0) / 60.0)
-                if d.get('never_seemed_to_play'):
-                    st += ' <span class="bad">(never seemed to play)</span>'
-            st += ' &middot; <span class="%s">%.1f ms a frame</span>' % ('slow' if slow else '', d.get('ms_median', 0))
-            if d.get('errors'):
-                st += ' &middot; <span class="bad" title="%s">%d script errors</span>' % (
-                    E(d.get('first_error', '')), d['errors'])
-            if d.get('check'):
-                st += '<br>at the end: %s' % E(d['check'])
-            out.append('<div class="c"><div class="n">%s</div>%s<div class="s">%s</div></div>' % (E(title), img, st))
-        out.append('</div>')
-    out.append('</body></html>')
-    open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write('\n'.join(out))
     timings_md(rows, order, groups)
-    print('page:', os.path.join(OUT, 'index.html'))
+    print('page: %s (%d pages)' % (os.path.join(OUT, 'index.html'), len(pages)))
     if OUT.startswith('/home/'):
         print('  from Windows: \\\\wsl$\\Ubuntu' + os.path.join(OUT, 'index.html').replace('/', '\\'))
 
@@ -661,6 +739,15 @@ def timings_md(rows, order, groups):
 def items_of():
     ex = names_of(S['examples'], all_examples)
     ga = names_of(S['games'], all_games)
+    if S['categories'].strip().lower() != 'all':          # only these raylib categories
+        want = {c.strip().lower() for c in S['categories'].split(',') if c.strip()}
+        cat = {os.path.splitext(os.path.basename(p))[0]: os.path.basename(os.path.dirname(p)).lower()
+               for p in glob.glob(os.path.join(EXAMPLES, '*', '*.livecodescript'))}
+        ex = [n for n in ex if cat.get(n) in want]
+    if S['styles'].strip().lower() != 'all':              # only games with one of these styles (tags file)
+        want = {c.strip().lower() for c in S['styles'].split(',') if c.strip()}
+        tags = game_styles()
+        ga = [n for n in ga if want & {t.lower() for t in tags.get(n, ['untagged'])}]
     known = set(all_examples())
     for n in ex:
         if n not in known:

@@ -12,7 +12,7 @@ that kind of visual history collecting and ordering."
    settings it was made with. Over the months they become the history: the same game in December, then in March.
 3. **Recording is part of the work**: a tool, game or example we change is recorded again before its work is
    called finished (step 3).
-4. **Small pages, not one giant one.** No page shows more than about 40 GIFs; each page links to its neighbours.
+4. **Small pages, not one giant one.** No page shows more than 30 GIFs (PAGE_MAX); each page links to its neighbours.
 
 ## Where we are (2 Dec 2026)
 - `GIF_LOG_12_02_2026-0001`: the first full gallery made by the GIF Log maker (the owner ran it, 19:23 to 19:48):
@@ -24,7 +24,7 @@ that kind of visual history collecting and ordering."
 
 ## The steps
 
-### Step 1. Pages by kind (tube f1-04)
+### Step 1. Pages by kind (tube f1-04): DONE 2 Dec late night
 One log, many small pages: an index page with a card for every group (its count, its first GIF as cover) and one
 page a group. `gif_log.py page` makes them all from `timings.jsonl`, so older logs get the same pages.
 - **raylib (xt3d) categories**: already in the data: core, shapes, textures, text, models, shaders, audio, others.
@@ -36,12 +36,12 @@ page a group. `gif_log.py page` makes them all from `timings.jsonl`, so older lo
   A new game without a line in the file shows up on an "untagged" page and is named in the run's output.
 - **Tools**: their own pages (step 3).
 
-### Step 2. Choosing what to record (settings, done)
+### Step 2. Choosing what to record (settings): DONE 2 Dec late night (`categories:`, `styles:`; example `settings/ball_and_text.txt`)
 The settings file already chooses: `examples: all | names`, `games: all | names`. Add `styles: road, ball` and
 `categories: shaders` so a small log ("all ball games") does not need 294 recordings. A small log is about a
 minute and a few MB.
 
-### Step 3. Tools as a required recording (new)
+### Step 3. Tools as a required recording: recipes DONE + VectorMap recorded; the stack recorder for plain stacks to do
 The tools and apps we have and use get a **recording recipe** each: a short file in `LIB_GIF/recipes/` that says
 how to open the tool and what to do in front of the camera (open the stack, click this, type that, wait,
 press a key), and how long to record.

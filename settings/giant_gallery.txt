@@ -10,6 +10,11 @@ title: Giant GIF Gallery
 # which items: all, none, or names with commas between (examples: core_basic_window, ...; games: Thrmnlra, ...)
 examples: all
 games: all
+tools: none          # tools from recipes/<Name>.txt (all, none, or names); see settings/tools.txt
+# narrower: only these raylib categories (core, shapes, textures, text, models, shaders, audio, others) and only
+# games with one of these styles (tags/game_styles.txt); all = no narrowing
+categories: all
+styles: all
 
 # the recording
 seconds: 15          # recorded game time a GIF

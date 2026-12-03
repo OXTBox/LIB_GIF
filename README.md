@@ -8,6 +8,8 @@ short GIF, with a page to look at them all.
 - `ABOUT.md`              every way we read, show and save GIFs, by engine, with where to find each
 - `python/gif_log.py`     the GIF Log maker (moved here from xtalk_py's tools/gif_gallery.py)
 - `settings/`             one settings file a gallery: which lists, seconds, frames a second, width, the play
+- `tags/game_styles.txt`  every game's styles (road, ball, ...): the pages by style; a draft for the owner to correct
+- `recipes/`              a recording recipe a tool (keys, clicks, a check of its state); TOOLS.txt = the list
 - `tests/same_twice.sh`   records the same settings twice and compares every GIF (7 of 7 the same, 2 Dec)
 - `GIF_LOGS/`             what it records: one folder a run, GIF_LOG_<MM_DD_YYYY>-NNNN (local only, never in git)
 

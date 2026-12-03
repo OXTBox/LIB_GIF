@@ -114,6 +114,10 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
   beside each GIF instead. Checked 2 Dec: `tests/same_twice.sh` records `check_small` twice: 7 of 7 GIFs byte for
   byte the same, two of them drawing random numbers (core_random_values: raylib's; shapes_simple_particles:
   xTalk's `random`); with seed 2 those two come out different, so the seed really steers them. Timings differ from run to run (they are measurements).
+- **Pages**: `index.html` = a card a group (its first GIF as cover): raylib categories, game styles
+  (`tags/game_styles.txt`, a draft he corrects), all games A to Z, tools; each group's page(s) in `pages/`, 30 GIFs
+  at most (bigger groups split: core 1 of 2 ...), with previous / next links. `gif_log.py page LOG` remakes them.
+- **Narrowing**: `categories: text` and `styles: ball` record only those (`settings/ball_and_text.txt`).
 - **How**: each item in its own process; frames piped raw into ffmpeg.exe (Windows, on the PATH, or
   `XTALK_FFMPEG`): `palettegen=stats_mode=diff` + `paletteuse=dither=bayer`; games wait until they really play
   (loading screen gone, picture lit and moving), Return + Space past title screens, then record.
