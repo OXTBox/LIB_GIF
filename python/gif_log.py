@@ -150,9 +150,9 @@ def find_ffmpeg():
 class Gif:
     """frames in (RGBA bytes), one GIF out; the size is fixed by the first frame (others are left out, counted)"""
 
-    def __init__(self, path, fps, width):
-        self.path, self.fps, self.width = path, fps, width
-        self.p, self.size, self.n, self.wrong = None, None, 0, 0
+    def __init__(self, path, fps, width, fit=False):
+        self.path, self.fps, self.width, self.fit = path, fps, width, fit
+        self.p, self.size, self.n, self.wrong, self.fitted = None, None, 0, 0, 0
 
     def add(self, w, h, data):
         if self.p is None:
@@ -166,7 +166,15 @@ class Gif:
                                        '-s', '%dx%d' % (w, h), '-r', str(self.fps), '-i', '-', '-vf', vf,
                                        '-loop', '0', '-f', 'gif', '-'], stdin=subprocess.PIPE, stdout=self.out,
                                       cwd='/mnt/c' if os.path.isdir('/mnt/c') else None)
-        if (w, h) != self.size:
+        if (w, h) != self.size and self.fit:             # a stack that changed size: its picture in the first
+            import numpy as np                            # frame's size, top left, black around (not dropped)
+            W, H = self.size
+            a = np.frombuffer(data, np.uint8).reshape(h, w, 4)
+            out = np.zeros((H, W, 4), np.uint8)
+            out[:, :, 3] = 255
+            out[:min(h, H), :min(w, W)] = a[:min(h, H), :min(w, W)]
+            data, self.fitted = out.tobytes(), self.fitted + 1
+        elif (w, h) != self.size:
             self.wrong += 1
             return
         self.p.stdin.write(data)
@@ -487,7 +495,7 @@ def one_stack(name, fps, width, recipe):
     v = View(rt, hidden=True)
     v.panel = False                                       # no script-error box in the picture (errors: the row)
     every = max(1, round(60 / fps))
-    gif = Gif(os.path.join(OUT, 'tools', name + '.gif'), round(60 / every), width)
+    gif = Gif(os.path.join(OUT, 'tools', name + '.gif'), round(60 / every), width, fit=True)
     rec_frames = int((recipe['seconds'] or S['seconds']) * 60)
     ms, lit = [], []
     def remake_if_resized():
@@ -499,8 +507,8 @@ def one_stack(name, fps, width, recipe):
             want = (int(stk.width), int(stk.height))
         except (TypeError, ValueError):
             return
-        if want[0] > 0 and want[1] > 0 and want != tuple(v.base_size[:2]) or want != (rl.get_screen_width(),
-                                                                                         rl.get_screen_height()):
+        if want[0] > 0 and want[1] > 0 and (want != tuple(v.base_size[:2]) or
+                                            want != (rl.get_screen_width(), rl.get_screen_height())):
             v.close()
             stk.size = list(want)
             v = View(rt, hidden=True)
@@ -526,7 +534,6 @@ def one_stack(name, fps, width, recipe):
     def draw_grab(tick):
         """one frame drawn (menus and dialogs too: the panel is off), grabbed when it is a GIF frame"""
         rec = st['i'] - recipe['settle']
-        v.follow_stack_size()
         t = time.perf_counter()
         rl.begin_drawing()
         v.draw_card()
@@ -585,8 +592,7 @@ def one_stack(name, fps, width, recipe):
             rec = i - recipe['settle']                    # < 0: settling, not recorded, nothing played
             if 'crash' in r:
                 break
-            if rec == 0:
-                remake_if_resized()                       # sized itself while settling
+            remake_if_resized()                           # sized itself (at open, while settling, or later)
             if rec >= 0:
                 now = [c for a, b, c in recipe['holds'] if a <= rec < b]
                 for c in now:
@@ -655,8 +661,8 @@ def one_stack(name, fps, width, recipe):
                             for a, _, fs in os.walk(files) for f in fs)[:20]     # the files it saved (sandboxed)
     errs = list(rt.load_errors) + list(rt.errors)
     r.update({'frames': recipe['settle'] + rec_frames, 'load_frames': recipe['settle'], 'gif_frames': gif.n,
-              'wrong_size': gif.wrong, 'gif_bytes': size, 'size': list(gif.size or ()), 'ms_median': pct(ms, .5),
-              'ms_p90': pct(ms, .9), 'errors': len(errs), 'lit_min': round(min(lit), 3) if lit else 0,
+              'wrong_size': gif.wrong, 'fitted': gif.fitted, 'gif_bytes': size, 'size': list(gif.size or ()),
+              'ms_median': pct(ms, .5), 'ms_p90': pct(ms, .9), 'errors': len(errs), 'lit_min': round(min(lit), 3) if lit else 0,
               'frames_changed': st['changed'], 'menus_shown': st['menus'],
               'first_error': ' '.join(str(x) for x in errs[0])[:300] if errs else '',
               'gif': os.path.relpath(gif.path, OUT) if size else ''})

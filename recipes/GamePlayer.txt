@@ -6,7 +6,7 @@ stack: LIB_DEV/livecode/Renameable_Game_Player_Launcher.livecode
 args: VectorToss
 settle: 240
 seconds: 15
-check: the short name of this stack
+check: the short name of this stack & " | " & VT.State()
 
 # the game's window is 900 x 600; Return and Space past a title, then arrows, W, Space
 play: 0 hold Return 4
