@@ -8,11 +8,14 @@ that kind of visual history collecting and ordering."
 ## Rules
 1. **Everything recorded stays here**: `LIB_GIF/GIF_LOGS/` (never in git). Nothing goes online unless the owner
    picks it himself, one GIF at a time (step 5).
-2. **Logs are never thrown away.** Each is a dated, numbered folder (`GIF_LOG_<MM_DD_YYYY>-NNNN`) with the
-   settings it was made with. Over the months they become the history: the same game in December, then in March.
-3. **Recording is part of the work**: a tool, game or example we change is recorded again before its work is
-   called finished (step 3).
-4. **Small pages, not one giant one.** No page shows more than 30 GIFs (PAGE_MAX); each page links to its neighbours.
+2. **Old logs are kept a short time, then removed** (his word, 2 Dec: no history page; he holds on to an old
+   version of the outputs for a while and removes them eventually, at least in the coding project folders).
+   Each log is a dated, numbered folder (`GIF_LOG_<MM_DD_YYYY>-NNNN`) with the settings it was made with.
+3. **Recording is part of the work** (APPROVED by him 2 Dec, now in LIB_SYSTEM/OPERATING_PROMPT.md, definition
+   of done): a tool's UI, a game or an example we change is recorded again before its work is called finished.
+4. **Only his style names.** A genre name he took off his games stays off (his word, 2 Dec), in tags, pages,
+   posts and notes; never add back a style he removed.
+5. **Small pages, not one giant one.** No page shows more than 30 GIFs (PAGE_MAX); each page links to its neighbours.
 
 ## Where we are (2 Dec 2026)
 - `GIF_LOG_12_02_2026-0001`: the first full gallery made by the GIF Log maker (the owner ran it, 19:23 to 19:48):
@@ -30,9 +33,8 @@ page a group. `gif_log.py page` makes them all from `timings.jsonl`, so older lo
 - **raylib (xt3d) categories**: already in the data: core, shapes, textures, text, models, shaders, audio, others.
   Core (49) and shapes (45) are split into pages of about 25 each (alphabetical).
 - **Game styles**: a tags file, `LIB_GIF/tags/game_styles.txt` (game TAB styles, comma separated). A game can
-  have several styles and is shown on each page. I draft it, the owner corrects it. Styles to start with (his list
-  first): road, ball, adventure, action, RPG, then puzzle, maze, shooter, flight, racing, sport, arcade,
-  third-person, tabletop, typing, vector, tests (Simple_Test*, demo, *_CullTest).
+  have several styles and is shown on each page. Drafted by me, CORRECTED by him 2 Dec: road, ball, adventure,
+  action, RPG, RTS (uDead), puzzle, maze, flight, racing, sport, arcade, third-person, tabletop, typing, tests.
   A new game without a line in the file shows up on an "untagged" page and is named in the run's output.
 - **Tools**: their own pages (step 3).
 
@@ -56,12 +58,11 @@ press a key), and how long to record.
   tools: open, click, key, type), and the recorder takes the picture each frame. Where the Python engine does not
   draw a tool well enough yet, the GIF says so, and that is a finding for the Python review (x1-20) rather than a
   reason to skip the tool.
-- **Required**: I add to the definition of done (LIB_SYSTEM/OPERATING_PROMPT.md, after his OK on the wording):
-  "a changed tool, game or example is recorded again (`gif_log.bat` with its name) and the GIF is listed for
-  review". The recording then shows up in his review list next to the change.
+- **Required** (f1-09, APPROVED 2 Dec, in LIB_SYSTEM/OPERATING_PROMPT.md's definition of done): a changed tool
+  UI, game or example is recorded again (`gif_log.bat` with its name) and the GIF is listed for review.
 
-### Step 4. History pages (across logs)
-`gif_log.py history` writes `GIF_LOGS/HISTORY.html`: every item that was recorded more than once, with its GIFs
+### Step 4. History pages: SKIPPED (his word, 2 Dec: "the history page can be skipped entirely")
+Was: `gif_log.py history` writes `GIF_LOGS/HISTORY.html`: every item that was recorded more than once, with its GIFs
 side by side and oldest first, each labelled with its log's date. Pick an item and you see how it changed. Also:
 a list of the logs (date, settings title, count, size).
 Size: only GIFs that differ from the item's previous one are kept in a new log. A same-settings rerun of
@@ -69,6 +70,12 @@ something unchanged costs nothing, because its picture is byte for byte the same
 points back to the older file.
 
 ### Step 5. Hand-picking for online (only his picks)
+- **His word (2 Dec)**: some GIFs are HUGE; he will re-record those by hand and minimize them. Measured in
+  GIF_LOG_12_02_2026-0001: 26 GIFs over 5 MB are 231 of the 422 MB, all raylib examples (biggest:
+  textures_bunnymark 16.4, shaders_custom_uniform 15.5, textures_background_scrolling 13.1,
+  shaders_normalmap_rendering 12.4, models_cubicmap_rendering 12.3 MB). Help for that: a "biggest GIFs" list on
+  the index page, and a `gif_log.py shrink` (re-encode a GIF smaller: width, fps, seconds) for his hand recordings
+  too. A hand recording can replace a logged one in the same place (the page shows it as "by hand").
 - `LIB_GIF/picks.txt`: one line per GIF he wants online (log + item), written by him, or by a "pick" checkbox on
   the pages (the page writes nothing itself: it shows the line to paste into picks.txt).
 - `gif_log.py publish` copies only the picked GIFs, re-encoded smaller (e.g. 320 wide, 10 frames a second,
@@ -80,19 +87,23 @@ points back to the older file.
   (GPL-3.0 code, the pictures ours).
 
 ### Step 6. Ordering beyond kind (later)
-Date (the history), "his favourites" (a star in picks.txt), and "best of" pages per style, made from his picks only.
+Date, "his favourites" (a star in picks.txt), and "best of" pages per style, made from his picks only.
 
 ## Order and size (for the tube)
 | Bubble | What | Size |
 |---|---|---|
 | f1-04 | Step 1 pages by kind + step 2 styles/categories settings; draft tags file for his check | 90 min |
 | f1-08 | Step 3 tools: recipe format, recorder for stacks, first 5 tools recorded; then the rest | 240 min |
-| f1-09 | Step 3 rule: the definition-of-done line (his OK on the wording) | 15 min |
-| f1-10 | Step 4 history page + keeping only GIFs that changed | 90 min |
-| f1-11 | Step 5 picks + publish (smaller copies, credits, size report) | 120 min |
+| f1-09 | Step 3 rule: the definition-of-done line: DONE 2 Dec (approved) | 15 min |
+| f1-10 | Step 4 history page: SKIPPED on his word | - |
+| f1-11 | Step 5: biggest-GIFs list, shrink tool, hand recordings in place, picks + publish (credits, size report) | 150 min |
 
 ## His answers (2 Dec 2026, late night)
 1. The old x1-21 gallery: "delete that": deleted.
 2. The style list: "that list should do the trick".
 3. Tools first: "VectorMap": recipe `recipes/VectorMap.txt`, recorded (log GIF_TOOLS_12_02_2026-0001). The list
    is `recipes/TOOLS.txt`.
+
+## His word, later the same night
+- Tags corrected by him (one genre name removed from all games; RTS added for uDead). f1-09 rule approved. f1-10 history skipped. Step 5: he
+  re-records the huge GIFs by hand and minimizes them.
