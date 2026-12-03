@@ -1,0 +1,5 @@
+# the recorded galleries: big, and raylib's example pictures are CC-BY-NC (never in git)
+GIF_LOGS/
+*.gif
+*.gif.part
+__pycache__/
