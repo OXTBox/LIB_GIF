@@ -8,6 +8,8 @@ and writes a page to look at them all, with a record of how long each took to lo
     $PY -I python/gif_log.py settings/giant_gallery.txt --new    always a new log
     $PY -I python/gif_log.py page GIF_LOG_12_02_2026-0001        the page + TIMINGS.md again from what is recorded
     $PY -I python/gif_log.py list                                the logs there are, and how far each got
+    $PY -I python/gif_log.py shrink GIF_LOG_12_02_2026-0001      a SHRUNK copy of a log (GIF_LOG_..._SHRUNK);
+                                                                   the log itself is never changed
 
 The settings file (plain "key: value" lines, # notes) says everything a run does, so the same settings give the
 same GIFs every time (game time is fixed at 1/60 s a frame and every random seed is fixed). See
@@ -32,6 +34,14 @@ How a recording is made
   black and moving. Then Return and Space (title screens), the answers the settings give (Thrmnlra's questions),
   then the recording with the survey play (W held, arrows, Space taps, clicks in the middle) unless game_play is
   still.
+
+Shrinking (f1-11, his choice 3 Dec 2026: recipe F)
+- `shrink LOG` copies the log to LOG_SHRUNK and runs every GIF through Windows ImageMagick 7 (magick.exe on the
+  PATH, or XTALK_MAGICK): half the size, 64 colours, no dithering, 3% colour tolerance, frames optimized. Every frame
+  is kept. When the shrunk GIF comes out BIGGER (small GIFs: magick writes a colour table per frame, ~40 KB), the
+  original is kept. Trial on GIF_LOG_12_02_2026-0001: 294 GIFs, 423 MB -> 73 MB, the biggest 16.4 -> 2.8 MB.
+- QUALITY MAY SUFFER from this compression: some of the larger GIFs look a bit awful shrunk. That is EXPECTED: the
+  aim is the smallest files. The bad ones get a one-to-one look later (by hand, or a gentler recipe per GIF).
 
 Load times (for judging recording by hand)
 - examples: start_s = process start to the first frame drawn (Python start, translating the script, loading
@@ -1108,6 +1118,69 @@ def done_rows_in(folder):
         OUT = keep
 
 
+# ------------------------------------------------------------------ shrink (f1-11)
+SHRINK = ['-coalesce', '-resize', '50%', '-fuzz', '3%', '+dither', '-colors', '64', '-layers', 'Optimize']
+# NOTE: quality may suffer from this compression method (banding, blotches, lost detail on the larger GIFs); that is
+# expected and accepted for the smallest file sizes (his word, 3 Dec 2026). Bad ones get a one-to-one look later.
+
+
+def find_magick():
+    if os.environ.get('XTALK_MAGICK'):
+        return os.environ['XTALK_MAGICK']
+    return shutil.which('magick.exe') or shutil.which('magick')
+
+
+def win(path):
+    return subprocess.run(['wslpath', '-w', path], capture_output=True, text=True).stdout.strip()
+
+
+def shrink_one(magick, path):
+    """shrink one GIF in place; keeps the original when the shrunk one is not smaller. -> (before, after, note)"""
+    before, tmp = os.path.getsize(path), path[:-4] + '.shrinking.gif'
+    r = subprocess.run([magick, win(path)] + SHRINK + [win(tmp)], capture_output=True, text=True, timeout=600)
+    if r.returncode or not os.path.exists(tmp) or not os.path.getsize(tmp):
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        return before, before, 'FAILED ' + (r.stderr or '').strip()[:200]
+    after = os.path.getsize(tmp)
+    if after >= before:
+        os.remove(tmp)
+        return before, before, 'kept (shrunk was bigger)'
+    os.replace(tmp, path)
+    return before, after, 'shrunk'
+
+
+def shrink_log(name):
+    from concurrent.futures import ThreadPoolExecutor
+    src = name if os.path.isdir(name) else os.path.join(LOGS, name)
+    src = src.rstrip('/')
+    if not os.path.isdir(src):
+        sys.exit('no log %s (see: list)' % name)
+    dst = src + '_SHRUNK'
+    if os.path.exists(dst):
+        sys.exit('%s is there already: remove it first' % dst)
+    magick = find_magick()
+    if not magick:
+        sys.exit('ImageMagick (magick.exe) not found on the PATH; or set XTALK_MAGICK')
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns('_work'))
+    gifs = sorted(os.path.join(d, f) for d, _, fs in os.walk(dst) for f in fs if f.endswith('.gif'))
+    print('%s: %d GIFs, 4 at a time (quality may suffer: expected, for the smallest files)' % (dst, len(gifs)),
+          flush=True)
+    with ThreadPoolExecutor(4) as ex:
+        rows = list(ex.map(lambda g: (g,) + shrink_one(magick, g), gifs))
+    with open(os.path.join(dst, 'SHRUNK.txt'), 'w', encoding='utf-8') as f:
+        f.write('# shrunk from %s with magick %s\n# before\tafter\tnote\tgif\n' % (os.path.basename(src),
+                                                                                   ' '.join(SHRINK)))
+        for g, b, a, note in rows:
+            f.write('%d\t%d\t%s\t%s\n' % (b, a, note, os.path.relpath(g, dst)))
+    b, a = sum(r[1] for r in rows), sum(r[2] for r in rows)
+    failed = [r for r in rows if r[3].startswith('FAILED')]
+    print('%.0f MB -> %.0f MB; %d shrunk, %d kept, %d failed' % (b / 2**20, a / 2**20,
+          sum(r[3] == 'shrunk' for r in rows), sum(r[3].startswith('kept') for r in rows), len(failed)))
+    for r in failed:
+        print('  ', os.path.relpath(r[0], dst), r[3])
+
+
 def main(a):
     global OUT
     a = list(a)
@@ -1126,6 +1199,10 @@ def main(a):
         sys.exit(__doc__)
     if a[0] == 'list':
         return list_logs()
+    if a[0] == 'shrink':
+        if len(a) < 2:
+            sys.exit('shrink LOGNAME (see: list)')
+        return shrink_log(a[1])
     if a[0] == 'page':
         if len(a) < 2:
             sys.exit('page LOGNAME (see: list)')

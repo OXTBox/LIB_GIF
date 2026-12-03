@@ -134,3 +134,9 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
   msf_gif when xt3d is loaded.
 - Next in the tube: f1-02 (where the Giant Gallery lives: ask first), f1-03 Sequence Launcher, f1-04 smaller
   galleries by kind (a tags file), f1-05 ComfyGames gallery, f1-07 the neon remake (GIF_LOG_...-NNNN).
+
+## Shrinking a log (f1-11, 3 Dec 2026)
+`gif_log.py shrink LOG` makes LOG_SHRUNK beside it (the log itself is never changed): Windows ImageMagick 7 at half
+size and 64 colours, every frame kept, the original kept when it is already smaller; SHRUNK.txt lists each GIF's
+before/after. 423 MB -> 73 MB on GIF_LOG_12_02_2026-0001. Quality may suffer (some big GIFs look rough): expected,
+for the smallest files; those get a one-to-one look later.
