@@ -52,7 +52,7 @@ if tText is not tW then
    return tLog & "FAIL the launcher would not work in the work folder: stopped" & tText
 end if
 try
-   send "preOpenStack" to stack "SequenceLauncher"
+   send "preOpenStack" to card 1 of stack "SequenceLauncher"     -- as a real open: the message goes to the card
    put ck("the window is built", there is a field "All" of stack "SequenceLauncher" and there is a field "Order" of stack "SequenceLauncher" and there is a button "Start" of stack "SequenceLauncher", true) & return after tLog
    put ck("title", the title of stack "SequenceLauncher" begins with "FOR OWNER | Sequence Launcher", true) & return after tLog
    put field "All" of stack "SequenceLauncher" into tText
@@ -102,10 +102,13 @@ try
    put ck("the item's stack is open", there is a stack "SqItemStack", true) & return after tLog
    put ck("the launcher knows its window", value("SQ.Window()", stack "SequenceLauncher"), "SqItemStack") & return after tLog
    put ck("the front script is in", value("SQ.KeysIn()", stack "SequenceLauncher") and the frontScripts contains "SequenceKeys" or the frontScripts contains "sequence_keys", true) & return after tLog
-   send "SQ.Input" && quote & "key down 119" & quote to stack "SequenceLauncher"
+   -- keys through the front script, as a real key press reaches it
+   send "rawKeyDown 119" to card 1 of stack "SqItemStack"
+   send "rawKeyUp 119" to card 1 of stack "SqItemStack"
    send "SQ.Input" && quote & "click 1 10,20 SqItemStack" & quote to stack "SequenceLauncher"
-   -- Escape (as the front script does it): the item closes, its log is written, the run ends (it was the last)
-   send "SQ.Next" to stack "SequenceLauncher"
+   -- Escape through the front script: the item closes, its log is written, the run ends (it was the last)
+   send "rawKeyDown 65307" to card 1 of stack "SqItemStack"
+   wait 50 milliseconds with messages
    put ck("the run ended", value("SQ.Running()", stack "SequenceLauncher"), false) & return after tLog
    put ck("the item's stack closed", the mode of stack "SqItemStack" is 0 or there is not a stack "SqItemStack", true) & return after tLog
    put ck("the front script is out", value("SQ.KeysIn()", stack "SequenceLauncher") or the frontScripts contains "sequence_keys", false) & return after tLog
@@ -121,6 +124,22 @@ try
    put ck("the log names the item", line 1 of tText, "# stack: StackTool") & return after tLog
    put ck("the key is logged", tText contains (tab & "key down 119"), true) & return after tLog
    put ck("the click is logged", tText contains (tab & "click 1 10,20 SqItemStack"), true) & return after tLog
+   put ck("key up logged", tText contains (tab & "key up 119"), true) & return after tLog
+   put ck("Escape is not logged (it means next)", tText contains "65307", false) & return after tLog
+   -- a stack open before the run stays open; closing the launcher mid-run takes the front script out
+   if there is a stack "SqItemStack" then delete stack "SqItemStack"
+   open stack (tW & "/LIB_TOOL/item_stack.livecodescript")
+   send "menuPick" && quote & "Clear the list" & quote to stack "SequenceLauncher"
+   send "SQ.Add" && quote & "stack" & tab & "StackTool" & tab & "LIB_TOOL/item_stack.livecodescript" & quote to stack "SequenceLauncher"
+   send "SQ.Start" to stack "SequenceLauncher"
+   send "rawKeyDown 65307" to card 1 of stack "SqItemStack"
+   wait 50 milliseconds with messages
+   put ck("a stack open before the run stays open", there is a stack "SqItemStack" and the mode of stack "SqItemStack" > 0, true) & return after tLog
+   send "SQ.Start" to stack "SequenceLauncher"
+   put ck("running again", value("SQ.Running()", stack "SequenceLauncher"), true) & return after tLog
+   send "closeStack" to card 1 of stack "SequenceLauncher"
+   put ck("closing the launcher stops the run", value("SQ.Running()", stack "SequenceLauncher"), false) & return after tLog
+   put ck("closing the launcher takes the front script out", value("SQ.KeysIn()", stack "SequenceLauncher") or the frontScripts contains "sequence_keys", false) & return after tLog
    -- a missing file is skipped, not a stop
    send "SQ.Add" && quote & "stack" & tab & "Gone" & tab & "LIB_TOOL/nothing.livecodescript" & quote to stack "SequenceLauncher"
    put ck("Open says why for a missing file", value("SQ.Open(" & quote & "stack" & quote & "," & quote & "Gone" & quote & "," & quote & "LIB_TOOL/nothing.livecodescript" & quote & ")", stack "SequenceLauncher"), "no file LIB_TOOL/nothing.livecodescript") & return after tLog

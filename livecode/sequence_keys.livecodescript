@@ -24,13 +24,14 @@ function SK.InLauncher
    return the short name of the topStack is "SequenceLauncher"
 end SK.InLauncher
 
+-- Escape = next in every window while a sequence runs (palettes never become the topStack)
 on rawKeyDown pKey
-   if SK.Live() and not SK.InLauncher() then
+   if SK.Live() then
       if pKey is 65307 then
          send "SQ.Next" to stack "SequenceLauncher" in 0 milliseconds
          exit rawKeyDown
       end if
-      send "SQ.Input" && quote & "key down" && pKey & quote to stack "SequenceLauncher"
+      if not SK.InLauncher() then send "SQ.Input" && quote & "key down" && pKey & quote to stack "SequenceLauncher"
    end if
    pass rawKeyDown
 end rawKeyDown

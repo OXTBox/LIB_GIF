@@ -146,5 +146,5 @@ for the smallest files; those get a one-to-one look later.
 tool card, tool stack (LIB_GIF/recipes) and raylib example on the left with a filter; the order on the right;
 Escape closes the one running and opens the next. Each item's keys and clicks go to
 `SEQUENCE_LOGS/<date>_<time>/NN_<name>.txt` (local only). A raylib example's own window reads its keys itself, so
-those are not logged; Escape there stops the example and the launcher goes on. Test (no window, 33 checks):
+those are not logged; Escape there stops the example and the launcher goes on. Test (no window, 39 checks):
 `python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py tests/t_sequence_launcher.txt`.

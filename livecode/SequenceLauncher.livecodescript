@@ -44,10 +44,12 @@ local sStartMS     -- when this item started
 local sPollMsg     -- the pending SQ.Poll
 local sBusy        -- true while moving to the next item
 local sKeysIn      -- true while the front script is in
+local sOpenBefore  -- the stacks open when the run started: never closed by the launcher
+local sEngineBefore -- the Vibecode3D engine library was in use before the run (else it goes after each game)
 
 -------------------------------------------------------------------- open / close
+-- (only this stack's own messages reach this script: the items open as stacks of their own)
 on preOpenStack
-   if the short name of the target is not "SequenceLauncher" then pass preOpenStack
    SQ.Build
    SQ.LoadAll
    SQ.LoadOrder
@@ -57,14 +59,13 @@ on preOpenStack
 end preOpenStack
 
 on closeStackRequest
-   if the short name of the target is not "SequenceLauncher" then pass closeStackRequest
    SQ.StopAll
    set the destroyStack of stack "SequenceLauncher" to true
    pass closeStackRequest
 end closeStackRequest
 
 on closeStack
-   if the short name of the target is not "SequenceLauncher" then pass closeStack
+   SQ.StopAll
    SQ.KeysOff
    pass closeStack
 end closeStack
@@ -468,6 +469,8 @@ command SQ.Start
    put SQ.Projects() & "/" & kLogsRel & "/" & SQ.Stamp() into sRunDir
    if there is not a folder (SQ.Projects() & "/" & kLogsRel) then create folder (SQ.Projects() & "/" & kLogsRel)
    create folder sRunDir
+   put the openStacks into sOpenBefore
+   put ("VibeEngineXt3d" is among the lines of the stacksInUse) into sEngineBefore
    put true into sRunning
    SQ.KeysOn
    SQ.RunLine tN
@@ -596,11 +599,20 @@ command SQ.CloseNow
    SQ.WriteLog
    set the itemDel to tab
    try
-      if item 1 of sNow is "example" and there is a stack sWindow then
+      if sWindow is "SequenceLauncher" or sWindow is among the lines of sOpenBefore then
+         -- open before the run: it stays
+      else if item 1 of sNow is "example" and there is a stack sWindow then
          send "xtExStop" to stack sWindow
          close stack sWindow
       else if sWindow is not empty and there is a stack sWindow then
-         if sWindow is not "SequenceLauncher" then close stack sWindow
+         close stack sWindow
+      end if
+   catch tErr
+   end try
+   -- the engine library sees every stack's keys while in use: it goes again after a game
+   try
+      if (item 1 of sNow is "game" or item 1 of sNow is "card") and sEngineBefore is not true then
+         if "VibeEngineXt3d" is among the lines of the stacksInUse then stop using stack "VibeEngineXt3d"
       end if
    catch tErr
    end try
