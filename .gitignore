@@ -4,5 +4,5 @@ GIF_LOGS/
 *.gif.part
 __pycache__/
 
-# the Sequence Launcher: the order and the input logs (keys typed may be private)
-SEQUENCE_LOGS/
+# the Sequential Runner: the order and the input logs (keys typed may be private)
+RUNNER_LOGS/

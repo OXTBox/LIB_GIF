@@ -1,6 +1,6 @@
-script "SequenceLauncher"
+script "SequentialRunner"
 ######################################################################################
-## SEQUENCE LAUNCHER  (LIB_GIF, tube f1-03, Opus 3 Dec 2026)
+## SEQUENTIAL RUNNER  (LIB_GIF, tube f1-03, Opus 3 Dec 2026)
 ## Go through many games, raylib examples and tool stacks one after another, quickly:
 ##   left  = everything there is (games, tool cards, tool stacks, raylib examples), a filter above
 ##   right = the order: Escape closes the one running and opens the next
@@ -11,31 +11,31 @@ script "SequenceLauncher"
 ## Start (or Return on the right list) runs from the line picked there (or the first).
 ##
 ## While an item runs, every key and click in its windows is written to
-##   LIB_GIF/SEQUENCE_LOGS/<date>_<time>/NN_<name>.txt   (one file an item; git-ignored, stays here)
-## by the front script sequence_keys.livecodescript. A raylib example draws in its own raylib window,
+##   LIB_GIF/RUNNER_LOGS/<date>_<time>/NN_<name>.txt   (one file an item; git-ignored, stays here)
+## by the front script runner_keys.livecodescript. A raylib example draws in its own raylib window,
 ## which reads the keyboard itself: its keys are not seen (the log says so). Escape in a raylib
-## window stops the example; the launcher sees its window close and goes on.
+## window stops the example; the runner sees its window close and goes on.
 ## Quit (the Game Player's ... menu) or a close box on a game or tool window ENDS THE RUN (f1-17):
 ## only Escape means next. Start then goes on from the line after the one closed.
 ##
 ## Games and tool cards open through LIB_DEV/livecode/game_launch.livecodescript (GL.Open, as the
-## Game_Player app does), so in a sequence Escape means "next", not pause.
-## The order is kept in LIB_GIF/SEQUENCE_LOGS/ORDER.txt between runs.
+## Game_Player app does), so in a run Escape means "next", not pause.
+## The order is kept in LIB_GIF/RUNNER_LOGS/ORDER.txt between runs.
 ######################################################################################
 
 constant kW = 900
 constant kH = 600
-constant kKeysRel = "LIB_GIF/livecode/sequence_keys.livecodescript"
+constant kKeysRel = "LIB_GIF/livecode/runner_keys.livecodescript"
 constant kLaunchRel = "LIB_DEV/livecode/game_launch.livecodescript"
 constant kGamesRel = "LIB_GAMES/Vibecode3D_Games"
 constant kExamplesRel = "xt3D_Raylib_Livecode_Bridge/examples_xt"
 constant kRecipesRel = "LIB_GIF/recipes"
-constant kLogsRel = "LIB_GIF/SEQUENCE_LOGS"
+constant kLogsRel = "LIB_GIF/RUNNER_LOGS"
 
 local sAll         -- every item: kind TAB name TAB path (projects-relative), one a line
 local sShown       -- the lines of sAll that pass the filter, in the left list's order
 local sOrder       -- the right list: lines of sAll
-local sRunning     -- true while a sequence runs
+local sRunning     -- true while a run runs
 local sAt          -- the line of sOrder running now
 local sNow         -- the running item: kind TAB name TAB path
 local sWindow      -- the stack the running item lives in
@@ -46,7 +46,7 @@ local sStartMS     -- when this item started
 local sPollMsg     -- the pending SQ.Poll
 local sBusy        -- true while moving to the next item
 local sKeysIn      -- true while the front script is in
-local sOpenBefore  -- the stacks open when the run started: never closed by the launcher
+local sOpenBefore  -- the stacks open when the run started: never closed by the runner
 local sEngineBefore -- the Vibecode3D engine library was in use before the run (else it goes after each game)
 
 -------------------------------------------------------------------- open / close
@@ -62,7 +62,7 @@ end preOpenStack
 
 on closeStackRequest
    SQ.StopAll
-   set the destroyStack of stack "SequenceLauncher" to true
+   set the destroyStack of stack "SequentialRunner" to true
    pass closeStackRequest
 end closeStackRequest
 
@@ -75,7 +75,7 @@ end closeStack
 -- the projects folder: the nearest folder above this stack that holds LIB_GIF and LIB_DEV
 function SQ.Projects
    local tPath
-   put the effective filename of stack "SequenceLauncher" into tPath
+   put the effective filename of stack "SequentialRunner" into tPath
    replace "\" with "/" in tPath
    set the itemDel to "/"
    repeat while the number of items of tPath > 1
@@ -89,12 +89,12 @@ end SQ.Projects
 -- colours first, then the controls (template colours before create, LIB_ALPHA)
 command SQ.Build
    local tL, tR, tTop
-   set the title of stack "SequenceLauncher" to "FOR OWNER | Sequence Launcher | Escape = next"
-   set the backgroundColor of stack "SequenceLauncher" to "24,24,28"
+   set the title of stack "SequentialRunner" to "FOR OWNER | Sequential Runner | Escape = next"
+   set the backgroundColor of stack "SequentialRunner" to "24,24,28"
    if there is a field "All" then exit SQ.Build
    lock screen
-   set the rect of stack "SequenceLauncher" to 200, 32, 200 + kW, 32 + kH
-   set the resizable of stack "SequenceLauncher" to false
+   set the rect of stack "SequentialRunner" to 200, 32, 200 + kW, 32 + kH
+   set the resizable of stack "SequentialRunner" to false
    reset the templateField
    reset the templateButton
    set the backgroundColor of the templateField to "34,34,40"
@@ -175,7 +175,7 @@ command SQ.List pField
 end SQ.List
 
 command SQ.Bar pText
-   if there is a field "Bar" of stack "SequenceLauncher" then put pText into field "Bar" of stack "SequenceLauncher"
+   if there is a field "Bar" of stack "SequentialRunner" then put pText into field "Bar" of stack "SequentialRunner"
 end SQ.Bar
 
 -------------------------------------------------------------------- what there is
@@ -266,7 +266,7 @@ end SQ.Shown
 
 command SQ.Filter
    local tWords, tLine, tOut, tOk, tW
-   put word 1 to -1 of field "Filter" of stack "SequenceLauncher" into tWords
+   put word 1 to -1 of field "Filter" of stack "SequentialRunner" into tWords
    repeat for each line tLine in sAll
       put true into tOk
       repeat for each word tW in tWords
@@ -279,9 +279,9 @@ command SQ.Filter
    end repeat
    delete the last char of tOut
    put tOut into sShown
-   put SQ.Shown(sShown) into field "All" of stack "SequenceLauncher"
+   put SQ.Shown(sShown) into field "All" of stack "SequentialRunner"
    put "Everything:" && the number of lines of sShown && \
-         "of" && the number of lines of sAll && "(type to filter)" into field "AllHead" of stack "SequenceLauncher"
+         "of" && the number of lines of sAll && "(type to filter)" into field "AllHead" of stack "SequentialRunner"
 end SQ.Filter
 
 on textChanged
@@ -290,9 +290,9 @@ on textChanged
 end textChanged
 
 command SQ.ShowOrder
-   put SQ.Shown(sOrder) into field "Order" of stack "SequenceLauncher"
-   put "The order:" && the number of lines of sOrder && "(Escape goes to the next)" into field "OrderHead" of stack "SequenceLauncher"
-   if sRunning is true and sAt is a number then set the hilitedLine of field "Order" of stack "SequenceLauncher" to sAt
+   put SQ.Shown(sOrder) into field "Order" of stack "SequentialRunner"
+   put "The order:" && the number of lines of sOrder && "(Escape goes to the next)" into field "OrderHead" of stack "SequentialRunner"
+   if sRunning is true and sAt is a number then set the hilitedLine of field "Order" of stack "SequentialRunner" to sAt
 end SQ.ShowOrder
 
 -------------------------------------------------------------------- the order
@@ -310,7 +310,7 @@ end SQ.Add
 
 command SQ.AddPicked
    local tN, tOut
-   repeat for each item tN in the hilitedLines of field "All" of stack "SequenceLauncher"
+   repeat for each item tN in the hilitedLines of field "All" of stack "SequentialRunner"
       put line tN of sShown & return after tOut
    end repeat
    SQ.Add tOut
@@ -318,18 +318,18 @@ end SQ.AddPicked
 
 command SQ.RemovePicked
    local tN
-   put the hilitedLine of field "Order" of stack "SequenceLauncher" into tN
+   put the hilitedLine of field "Order" of stack "SequentialRunner" into tN
    if tN is not a number then exit SQ.RemovePicked
    delete line tN of sOrder
    SQ.ShowOrder
    if tN > the number of lines of sOrder then put the number of lines of sOrder into tN
-   if tN > 0 then set the hilitedLine of field "Order" of stack "SequenceLauncher" to tN
+   if tN > 0 then set the hilitedLine of field "Order" of stack "SequentialRunner" to tN
    SQ.SaveOrder
 end SQ.RemovePicked
 
 command SQ.MovePicked pBy
    local tN, tTo, tLine
-   put the hilitedLine of field "Order" of stack "SequenceLauncher" into tN
+   put the hilitedLine of field "Order" of stack "SequentialRunner" into tN
    if tN is not a number then exit SQ.MovePicked
    put tN + pBy into tTo
    if tTo < 1 or tTo > the number of lines of sOrder then exit SQ.MovePicked
@@ -337,7 +337,7 @@ command SQ.MovePicked pBy
    put line tTo of sOrder into line tN of sOrder
    put tLine into line tTo of sOrder
    SQ.ShowOrder
-   set the hilitedLine of field "Order" of stack "SequenceLauncher" to tTo
+   set the hilitedLine of field "Order" of stack "SequentialRunner" to tTo
    SQ.SaveOrder
 end SQ.MovePicked
 
@@ -363,11 +363,11 @@ on mouseUp pButton
    local tName
    put the short name of the target into tName
    if pButton is 3 and tName is "All" then
-      popup button "AllMenu" of stack "SequenceLauncher"
+      popup button "AllMenu" of stack "SequentialRunner"
       exit mouseUp
    end if
    if pButton is 3 and tName is "Order" then
-      popup button "OrderMenu" of stack "SequenceLauncher"
+      popup button "OrderMenu" of stack "SequentialRunner"
       exit mouseUp
    end if
    if pButton is not 1 then pass mouseUp
@@ -426,7 +426,7 @@ end menuPick
 
 on rawKeyDown pKey
    local tName
-   if the short name of the topStack is not "SequenceLauncher" then pass rawKeyDown
+   if the short name of the topStack is not "SequentialRunner" then pass rawKeyDown
    put the short name of the focusedObject into tName
    if tName is "All" and (pKey is 65293 or pKey is 65421 or pKey is 65363) then
       SQ.AddPicked                                 -- Return, Enter, Right arrow
@@ -445,7 +445,7 @@ end rawKeyDown
 
 command SQ.Explore
    local tN, tPath
-   put the hilitedLine of field "All" of stack "SequenceLauncher" into tN
+   put the hilitedLine of field "All" of stack "SequentialRunner" into tN
    if tN is not a number then exit SQ.Explore
    set the itemDel to tab
    put SQ.Projects() & "/" & item 3 of line tN of sShown into tPath
@@ -458,7 +458,7 @@ command SQ.Explore
    open process ("explorer.exe /select," & quote & tPath & quote) for neither
 end SQ.Explore
 
--------------------------------------------------------------------- running a sequence
+-------------------------------------------------------------------- running a run
 command SQ.Start
    local tN
    if sOrder is empty then
@@ -466,7 +466,7 @@ command SQ.Start
       exit SQ.Start
    end if
    SQ.StopAll
-   put the hilitedLine of field "Order" of stack "SequenceLauncher" into tN
+   put the hilitedLine of field "Order" of stack "SequentialRunner" into tN
    if tN is not a number then put 1 into tN
    put SQ.Projects() & "/" & kLogsRel & "/" & SQ.Stamp() into sRunDir
    if there is not a folder (SQ.Projects() & "/" & kLogsRel) then create folder (SQ.Projects() & "/" & kLogsRel)
@@ -504,7 +504,7 @@ command SQ.RunLine pN
    if tWhy is not empty then
       SQ.Note "could not open:" && tWhy
       SQ.Bar "Could not open" && item 2 of sNow & ":" && tWhy && "- going on"
-      send "SQ.Next" to stack "SequenceLauncher" in 800 milliseconds
+      send "SQ.Next" to stack "SequentialRunner" in 800 milliseconds
       exit SQ.RunLine
    end if
    SQ.Poll
@@ -587,7 +587,7 @@ command SQ.Poll
       SQ.Next
       exit SQ.Poll
    end if
-   send "SQ.Poll" to stack "SequenceLauncher" in 300 milliseconds
+   send "SQ.Poll" to stack "SequentialRunner" in 300 milliseconds
    put the result into sPollMsg
 end SQ.Poll
 
@@ -608,7 +608,7 @@ command SQ.CloseNow
    SQ.WriteLog
    set the itemDel to tab
    try
-      if sWindow is "SequenceLauncher" or sWindow is among the lines of sOpenBefore then
+      if sWindow is "SequentialRunner" or sWindow is among the lines of sOpenBefore then
          -- open before the run: it stays
       else if item 1 of sNow is "example" and there is a stack sWindow then
          send "xtExStop" to stack sWindow
@@ -635,7 +635,7 @@ command SQ.Finish
    put false into sRunning
    SQ.KeysOff
    SQ.Bar "Done:" && the number of lines of sOrder && "items. Input logs in" && kLogsRel & "/" & SQ.LastPart(sRunDir)
-   go stack "SequenceLauncher"
+   go stack "SequentialRunner"
 end SQ.Finish
 
 -- Quit or a close box during a run: log it, stop, and pick the next line so Start goes on from there
@@ -649,12 +649,12 @@ command SQ.EndRun
    put false into sRunning
    SQ.KeysOff
    if tAt is a number and tAt < the number of lines of sOrder then
-      set the hilitedLine of field "Order" of stack "SequenceLauncher" to tAt + 1
+      set the hilitedLine of field "Order" of stack "SequentialRunner" to tAt + 1
       SQ.Bar "Run stopped at" && tAt & "/" & the number of lines of sOrder & ":" && tName && "was closed. Start goes on from the next line."
    else
       SQ.Bar "Run stopped:" && tName && "was closed (the last item). Input logs in" && kLogsRel & "/" & SQ.LastPart(sRunDir)
    end if
-   go stack "SequenceLauncher"
+   go stack "SequentialRunner"
 end SQ.EndRun
 
 command SQ.StopAll
@@ -705,11 +705,11 @@ command SQ.KeysOn
    local tPath
    if sKeysIn is true then exit SQ.KeysOn
    put SQ.Projects() & "/" & kKeysRel into tPath
-   if there is not a stack "SequenceKeys" then
+   if there is not a stack "RunnerKeys" then
       if there is not a file tPath then exit SQ.KeysOn
       get the name of stack tPath
    end if
-   insert the script of stack "SequenceKeys" into front
+   insert the script of stack "RunnerKeys" into front
    put true into sKeysIn
 end SQ.KeysOn
 
@@ -721,7 +721,7 @@ command SQ.KeysOff
    local tErr
    if sKeysIn is not true then exit SQ.KeysOff
    try
-      if there is a stack "SequenceKeys" then remove the script of stack "SequenceKeys" from front
+      if there is a stack "RunnerKeys" then remove the script of stack "RunnerKeys" from front
    catch tErr
    end try
    put false into sKeysIn

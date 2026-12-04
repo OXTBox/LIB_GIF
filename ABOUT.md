@@ -132,7 +132,7 @@ writes a page. It made the Giant GIF Gallery (x1-21, 2 Dec 2026: 227 examples + 
 - Python window: animated stack images (found by reading view.py, not by a run) (frameCount, currentFrame, repeatCount, palindromeFrames): x1-20.
 - XT has no animated GIF writer: an xTalk one could take `export snapshot` frames to ffmpeg, or call the bridge's
   msf_gif when xt3d is loaded.
-- Next in the tube: f1-02 (where the Giant Gallery lives: ask first), f1-03 Sequence Launcher, f1-04 smaller
+- Next in the tube: f1-02 (where the Giant Gallery lives: ask first), f1-03 Sequential Runner, f1-04 smaller
   galleries by kind (a tags file), f1-05 ComfyGames gallery, f1-07 the neon remake (GIF_LOG_...-NNNN).
 
 ## Shrinking a log (f1-11, 3 Dec 2026)
@@ -141,10 +141,12 @@ size and 64 colours, every frame kept, the original kept when it is already smal
 before/after. 423 MB -> 73 MB on GIF_LOG_12_02_2026-0001. Quality may suffer (some big GIFs look rough): expected,
 for the smallest files; those get a one-to-one look later.
 
-## The Sequence Launcher (f1-03, 3 Dec 2026)
-`livecode/SequenceLauncher_Launcher.livecode` (double-click; opens `SequenceLauncher.livecodescript`): every game,
+## The Sequential Runner (f1-03, 3 Dec 2026)
+`livecode/SequentialRunner_Launcher.livecode` (double-click; opens `SequentialRunner.livecodescript`): every game,
 tool card, tool stack (LIB_GIF/recipes) and raylib example on the left with a filter; the order on the right;
 Escape closes the one running and opens the next. Each item's keys and clicks go to
-`SEQUENCE_LOGS/<date>_<time>/NN_<name>.txt` (local only). A raylib example's own window reads its keys itself, so
-those are not logged; Escape there stops the example and the launcher goes on. Test (no window, 39 checks):
-`python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py tests/t_sequence_launcher.txt`.
+`RUNNER_LOGS/<date>_<time>/NN_<name>.txt` (local only). A raylib example's own window reads its keys itself, so
+those are not logged; Escape there stops the example and the runner goes on. Quit in a game's ... menu, or a window's close box,
+ends the whole run (f1-17); Start then goes on from the next line. Named the Sequence Launcher until 3 Dec 2026
+(the owner: "Sequencer" is kept for a bigger feature later). Test (no window, 45 checks):
+`python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py tests/t_sequential_runner.txt`.
