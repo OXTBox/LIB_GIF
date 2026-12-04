@@ -945,15 +945,18 @@ end SQ.GrabStop
 
 -- the frames -> one GIF, by ffmpeg in the background (Windows); the frames go once the GIF is made
 function SQ.GifCommand pBase, pFPS
-   local tDir, tGif, tVf
+   local tDir, tGif, tVf, tErr
    if pFPS is not a number or pFPS <= 0 then put 1000 / kGrabMS into pFPS
    put pBase & "_frames" into tDir
    put pBase & ".gif" into tGif
+   put pBase & "_gif_error.txt" into tErr      -- ffmpeg's own words; removed once the GIF is made
    replace "/" with "\" in tDir
    replace "/" with "\" in tGif
+   replace "/" with "\" in tErr
    put "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" into tVf
    return "cmd.exe /c ffmpeg -y -loglevel error -framerate " & pFPS & " -i " & quote & tDir & "\f_%05d.png" & quote & \
-         " -vf " & quote & tVf & quote & " " & quote & tGif & quote & " && rmdir /s /q " & quote & tDir & quote
+         " -vf " & quote & tVf & quote & " " & quote & tGif & quote & " 2> " & quote & tErr & quote & \
+         " && rmdir /s /q " & quote & tDir & quote & " && del " & quote & tErr & quote
 end SQ.GifCommand
 
 command SQ.MakeGif
@@ -966,7 +969,8 @@ command SQ.MakeGif
    try
       set the hideConsoleWindows to true
       open process tCmd for neither              -- never waits: the game keeps going
-      SQ.Note "GIF being made: " & SQ.LastPart(SQ.RecBase()) & ".gif"
+      SQ.Note "GIF being made: " & SQ.LastPart(SQ.RecBase()) & ".gif" & \
+            " (process: " & the result & ") command: " & tCmd
    catch tErr
       SQ.Note "GIF could not start: " & line 1 of tErr
    end try
