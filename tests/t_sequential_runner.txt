@@ -125,6 +125,8 @@ try
    put ck("the front script is in", value("SQ.KeysIn()", stack "SequentialRunner") and the frontScripts contains "RunnerKeys" or the frontScripts contains "runner_keys", true) & return after tLog
    put ck("the runner's keys come from the user keybinds", value("SQ.KeysApp()", stack "SequentialRunner"), "SequentialRunner") & return after tLog
    put ck("the user's copy of the runner's keys is written", there is a file (tW & "/Data/Keybinds/SequentialRunner_keybinds.txt"), true) & return after tLog
+   put ck("Shift held: F11 still records (Shift is run in games)", value("SQ.KeyAction(65480," & quote & "Shift" & quote & ")", stack "SequentialRunner"), "record") & return after tLog
+   put ck("Ctrl+Shift held: F12 still ends", value("SQ.KeyAction(65481," & quote & "Ctrl,Shift" & quote & ")", stack "SequentialRunner"), "end_recording") & return after tLog
    put ck("F11 is record, F12 end, Escape next", value("SQ.KeyAction(65480)", stack "SequentialRunner") & "," & value("SQ.KeyAction(65481)", stack "SequentialRunner") & "," & value("SQ.KeyAction(65307)", stack "SequentialRunner"), "record,end_recording,next") & return after tLog
    -- keys through the front script, as a real key press reaches it; before F11 nothing is recorded
    send "rawKeyDown 97" to card 1 of stack "SqItemStack"
@@ -180,6 +182,7 @@ try
    put ck("the item's log has no keys", tText contains (tab & "key down"), false) & return after tLog
    put url ("file:" & tF & "/01_StackTool_01.txt") into tText
    put ck("recording 1: its own log", line 1 of tText, "# stack: StackTool, recording 1") & return after tLog
+   put ck("recording 1: says its real speed", line 2 of tText contains "s on, " and line 2 of tText contains " a second", true) & return after tLog
    put ck("recording 1: the key is logged", tText contains (tab & "key down 119"), true) & return after tLog
    put ck("recording 1: the click is logged", tText contains (tab & "click 1 10,20 SqItemStack"), true) & return after tLog
    put ck("recording 1: key up logged", tText contains (tab & "key up 119"), true) & return after tLog
@@ -195,7 +198,8 @@ try
    put ck("recording 1: one PNG a picture", the number of lines of tFiles, tN) & return after tLog
    put url ("binfile:" & tF & "/01_StackTool_01_frames/f_00001.png") into tText
    put ck("a picture is a PNG", byte 2 to 4 of tText, "PNG") & return after tLog
-   put value("SQ.GifCommand(" & quote & "C:/x/01_A_01" & quote & ")", stack "SequentialRunner") into tText
+   put value("SQ.GifCommand(" & quote & "C:/x/01_A_01" & quote & ",7.5)", stack "SequentialRunner") into tText
+   put ck("the GIF plays at the speed really taken", tText contains "-framerate 7.5 ", true) & return after tLog
    put ck("the GIF command: ffmpeg on the frames, then the frames go", tText contains ("-i " & quote & "C:\x\01_A_01_frames\f_%05d.png" & quote) and tText contains (quote & "C:\x\01_A_01.gif" & quote) and tText contains "&& rmdir /s /q", true) & return after tLog
    -- the user's own keys win: F9 records, F11 is an ordinary key then
    put "record" & tab & "F9" & return into tText

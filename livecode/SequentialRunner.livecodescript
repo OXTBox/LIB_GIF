@@ -67,6 +67,8 @@ local sRecLog      -- the current recording's input lines
 local sRecDir      -- the current recording's frames folder
 local sRecFrames   -- frames saved in the current recording
 local sGrabMsg     -- the pending SQ.Grab
+local sRecOnMS     -- milliseconds the current recording has been on (not paused): the GIF's real speed
+local sRecSince    -- when it was last switched on
 local sKeysApp     -- "SequentialRunner" once the user keybinds are loaded, else empty (fixed keys)
 local sEngineBefore -- the Vibecode3D engine library was in use before the run (else it goes after each game)
 
@@ -773,12 +775,19 @@ command SQ.LoadKeys
    end try
 end SQ.LoadKeys
 
--- the front script asks: what does this key do here? record, end_recording, next, or empty
-function SQ.KeyAction pKey
+-- the front script asks: what does this key do here? record, end_recording, next, or empty.
+-- pMods: empty = the modifiers held now; else given ("Shift", "Ctrl,Shift"; "none"): tests.
+-- A held modifier the keys file does not name is ignored (Shift is "run" in games: Shift+F11 still records).
+function SQ.KeyAction pKey, pMods
    local tAct, tErr
    if sKeysApp is not empty then
       try
-         put Keys.Action(pKey, sKeysApp) into tAct
+         if pMods is empty then
+            put Keys.Action(pKey, sKeysApp) into tAct
+         else
+            put Keys.ActionWith(pKey, pMods, sKeysApp) into tAct
+         end if
+         if tAct is empty then put Keys.ActionWith(pKey, empty, sKeysApp) into tAct
       catch tErr
          put empty into tAct
       end try
@@ -819,14 +828,23 @@ end SQ.KeysApp
 -- F11: off -> on (a new recording) -> paused -> on ...
 command SQ.RecToggle
    if sRunning is not true or sNow is empty then exit SQ.RecToggle
+   set the itemDel to tab
+   if item 1 of sNow is "example" then
+      set the itemDel to ","
+      SQ.Bar "A raylib example draws in its own window: it cannot be recorded from here yet (Escape: next)."
+      exit SQ.RecToggle
+   end if
+   set the itemDel to ","
    switch sRec
       case "on"
          put "paused" into sRec
+         add the milliseconds - sRecSince to sRecOnMS
          SQ.GrabStop
          SQ.Note "recording " & sRecN & " paused"
          break
       case "paused"
          put "on" into sRec
+         put the milliseconds into sRecSince
          SQ.Note "recording " & sRecN & " on again"
          SQ.Grab
          break
@@ -834,6 +852,8 @@ command SQ.RecToggle
          add 1 to sRecN
          put empty into sRecLog
          put 0 into sRecFrames
+         put 0 into sRecOnMS
+         put the milliseconds into sRecSince
          put SQ.RecBase() & "_frames" into sRecDir
          if there is not a folder sRecDir then create folder sRecDir
          put "on" into sRec
@@ -848,12 +868,13 @@ command SQ.RecEnd pWhy
    local tHead, tN
    if sRec is not "on" and sRec is not "paused" then exit SQ.RecEnd
    SQ.GrabStop
+   if sRec is "on" then add the milliseconds - sRecSince to sRecOnMS
    put "off" into sRec
    if pWhy is empty then put "F12" into pWhy
    SQ.Note "recording " & sRecN & " ended (" & pWhy & "), " & sRecFrames & " pictures"
    set the itemDel to tab
    put "# " & item 1 of sNow & ":" && item 2 of sNow & ", recording " & sRecN & return & \
-         "# " & SQ.Stamp() & ", " & sRecFrames & " pictures, " & (1000 / kGrabMS) & " a second" & return & \
+         "# " & SQ.Stamp() & ", " & sRecFrames & " pictures in " & round(sRecOnMS / 1000, 1) & " s on, " & SQ.RecFPS() & " a second" & return & \
          "# ms (since the item started)" & tab & "what (key down/up = the rawKey code, click/release = button at x,y in the window)" & return into tHead
    set the itemDel to ","
    put textEncode(tHead & sRecLog, "UTF-8") into URL ("binfile:" & SQ.RecBase() & ".txt")
@@ -890,6 +911,12 @@ function SQ.RecState
    return sRec & "," & sRecN & "," & sRecFrames
 end SQ.RecState
 
+-- pictures a second really taken (a grab is sent kGrabMS after the last one ENDED, so it is under 10)
+function SQ.RecFPS
+   if sRecOnMS <= 0 or sRecFrames <= 0 then return 1000 / kGrabMS
+   return max(1, round(sRecFrames * 1000 / sRecOnMS, 2))
+end SQ.RecFPS
+
 -- one picture of the game's card while the recording is on
 command SQ.Grab
    local tW, tH, tErr
@@ -917,20 +944,21 @@ command SQ.GrabStop
 end SQ.GrabStop
 
 -- the frames -> one GIF, by ffmpeg in the background (Windows); the frames go once the GIF is made
-function SQ.GifCommand pBase
+function SQ.GifCommand pBase, pFPS
    local tDir, tGif, tVf
+   if pFPS is not a number or pFPS <= 0 then put 1000 / kGrabMS into pFPS
    put pBase & "_frames" into tDir
    put pBase & ".gif" into tGif
    replace "/" with "\" in tDir
    replace "/" with "\" in tGif
    put "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" into tVf
-   return "cmd.exe /c ffmpeg -y -loglevel error -framerate " & (1000 / kGrabMS) & " -i " & quote & tDir & "\f_%05d.png" & quote & \
+   return "cmd.exe /c ffmpeg -y -loglevel error -framerate " & pFPS & " -i " & quote & tDir & "\f_%05d.png" & quote & \
          " -vf " & quote & tVf & quote & " " & quote & tGif & quote & " && rmdir /s /q " & quote & tDir & quote
 end SQ.GifCommand
 
 command SQ.MakeGif
    local tCmd, tErr
-   put SQ.GifCommand(SQ.RecBase()) into tCmd
+   put SQ.GifCommand(SQ.RecBase(), SQ.RecFPS()) into tCmd
    if the platform is not "Win32" then
       SQ.Note "GIF not made here (needs Windows ffmpeg): " & tCmd
       exit SQ.MakeGif
