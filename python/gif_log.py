@@ -7,6 +7,7 @@ and writes a page to look at them all, with a record of how long each took to lo
                                                                    unfinished newest one made with the same settings)
     $PY -I python/gif_log.py settings/giant_gallery.txt --new    always a new log
     $PY -I python/gif_log.py page GIF_LOG_12_02_2026-0001        the page + TIMINGS.md again from what is recorded
+                                                                   (the index ends with the biggest-GIFs list)
     $PY -I python/gif_log.py list                                the logs there are, and how far each got
     $PY -I python/gif_log.py shrink GIF_LOG_12_02_2026-0001      a SHRUNK copy of a log (GIF_LOG_..._SHRUNK);
                                                                    the log itself is never changed
@@ -955,6 +956,17 @@ def page_groups(rows):
     return out
 
 
+BIGGEST = 30                                          # the biggest-GIFs list (f1-11): how many
+
+
+def gif_size(d):
+    """the GIF's size on disk now (a shrunk copy differs from the gif_bytes recorded)"""
+    try:
+        return os.path.getsize(os.path.join(OUT, d['gif'])) if d.get('gif') else 0
+    except OSError:
+        return 0
+
+
 def card_html(d, E, prefix):
     title = '%s / %s' % (d.get('category'), d['name']) if d['kind'] == 'example' else d['name']
     img = ('<img loading="lazy" src="%s%s">' % (prefix, E(d['gif'].replace(os.sep, '/')))) if d.get('gif') else \
@@ -968,6 +980,9 @@ def card_html(d, E, prefix):
         if d.get('never_seemed_to_play'):
             st += ' <span class="bad">(never seemed to play)</span>'
     st += ' &middot; <span class="%s">%.1f ms a frame</span>' % ('slow' if slow else '', d.get('ms_median', 0))
+    kb = gif_size(d) / 1024
+    st += ' &middot; <span class="%s">%s</span>' % ('big' if kb > 5 * 1024 else '',
+                                                    '%.1f MB' % (kb / 1024) if kb >= 1024 else '%.0f KB' % kb)
     if d.get('errors'):
         st += ' &middot; <span class="bad" title="%s">%d script errors</span>' % (E(d.get('first_error', '')), d['errors'])
     if d.get('check'):
@@ -980,7 +995,7 @@ STYLE = ('body{background:#111;color:#ddd;font:14px Segoe UI,sans-serif;margin:1
          'padding:6px;width:490px}.c img{width:480px;display:block;background:#000;min-height:120px}'
          '.n{font-weight:bold;margin:4px 0}.s{color:#aaa;font-size:12px}.bad{color:#f88}.slow{color:#fc6}'
          'nav a{margin-right:12px}.cover{width:240px}.cover img{width:230px;min-height:60px}'
-         '.cover .n{font-size:15px}')
+         '.cover .n{font-size:15px}.big{color:#f9a}table.b td{padding:1px 10px 1px 0}table.b td.r{text-align:right}')
 
 
 def page():
@@ -1019,6 +1034,28 @@ def page():
         out += [card_html(d, E, '../') for d in ds]
         out.append('</div><nav>%s</nav></body></html>' % ''.join(nav))
         open(os.path.join(OUT, fn), 'w', encoding='utf-8').write('\n'.join(out))
+    big = sorted((d for d in rows.values() if gif_size(d)), key=lambda d: -gif_size(d))[:BIGGEST]
+    page_of = {d['name']: fn for _, _, fn, ds in pages for d in ds}
+    title_of = lambda d: '%s / %s' % (d.get('category'), d['name']) if d['kind'] == 'example' else d['name']
+    nav = '<nav><a href="../index.html">all groups</a></nav>'
+    open(os.path.join(OUT, 'pages', 'biggest.html'), 'w', encoding='utf-8').write('\n'.join(
+        [head % E('%s: the biggest GIFs' % S['title']), nav,
+         '<h1>The %d biggest GIFs</h1><p>%s &middot; biggest first</p><div class="g">' % (len(big), E(log))] +
+        [card_html(d, E, '../') for d in big] + ['</div>' + nav + '</body></html>']))
+    sizes = [gif_size(d) for d in rows.values()]
+    MB = 2 ** 20
+    out_big = ['<h2>the biggest GIFs</h2><p>%d GIFs, %.0f MB in all; %d over 5 MB (%.0f MB of it). '
+               '<a href="pages/biggest.html">The %d biggest, as GIFs</a>. %s</p><table class="b">' % (
+                   sum(1 for x in sizes if x), sum(sizes) / MB, sum(1 for x in sizes if x > 5 * MB),
+                   sum(x for x in sizes if x > 5 * MB) / MB, len(big),
+                   'A shrunk copy (half size, 64 colours: quality may suffer).' if '_SHRUNK' in log else
+                   'Smaller copy of the whole log: <code>gif_log.py shrink %s</code>.' % E(log))]
+    for i, d in enumerate(big, 1):
+        out_big.append('<tr><td class="r">%d</td><td class="r%s">%.1f MB</td><td><a href="%s">%s</a></td>'
+                       '<td><a href="%s">its page</a></td></tr>' % (
+                           i, ' big' if gif_size(d) > 5 * MB else '', gif_size(d) / MB,
+                           E(d['gif'].replace(os.sep, '/')), E(title_of(d)), E(page_of.get(d['name'], ''))))
+    out_big.append('</table>')
     out = [head % E(S['title']), '<h1>%s</h1>' % E(S['title']),
            '<p>%s: raylib examples, Vibecode3D games and our tools, played hidden in the Python engine (xtalk_py) and '
            'recorded. The GIFs play at game speed (60 frames a second of game time); on each page <b>ms a frame</b> is '
@@ -1035,7 +1072,9 @@ def page():
         cover = next((d for d in ds if d.get('gif')), None)
         img = '<img loading="lazy" src="%s">' % E(cover['gif'].replace(os.sep, '/')) if cover else ''
         out.append('<div class="c cover"><a href="%s"><div class="n">%s (%d)</div>%s</a></div>' % (fn, E(label), len(ds), img))
-    out.append('</div></body></html>')
+    out.append('</div>')
+    out += out_big
+    out.append('</body></html>')
     open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write('\n'.join(out))
     groups = {}
     for d in rows.values():
@@ -1179,6 +1218,10 @@ def shrink_log(name):
           sum(r[3] == 'shrunk' for r in rows), sum(r[3].startswith('kept') for r in rows), len(failed)))
     for r in failed:
         print('  ', os.path.relpath(r[0], dst), r[3])
+    global OUT
+    OUT = dst
+    S.update(read_settings(os.path.join(dst, 'settings.txt')))
+    page()                                                # the copy's page shows the new sizes
 
 
 def main(a):
