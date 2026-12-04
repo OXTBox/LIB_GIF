@@ -21,6 +21,16 @@ script "SequentialRunner"
 ## Games and tool cards open through LIB_DEV/livecode/game_launch.livecodescript (GL.Open, as the
 ## Game_Player app does), so in a run Escape means "next", not pause.
 ## The order is kept in LIB_GIF/RUNNER_LOGS/ORDER.txt between runs.
+##
+## RECORDING (tube k1-02): keys from SequentialRunner_keybinds.txt through LIB_INPUT's user keybinds (the
+## person's own copy: Documents/Data/Keybinds/SequentialRunner_keybinds.txt). Defaults:
+##   F11  record: off -> on (a new recording, NN_<name>_01, _02 ...) -> paused -> on (the same one) ...
+##   F12  end the recording now; the game keeps going (the next F11 starts the next recording)
+##   Escape  next (fixed); Escape, Quit, a close box or closing the runner also end a recording that is on
+## While a recording is on (not paused): every key and click goes into NN_<name>_NN.txt, and the game's card
+## is saved as a picture 10 times a second (NN_<name>_NN_frames/); at the end ffmpeg (Windows) makes
+## NN_<name>_NN.gif from them in the background and removes the frames. NN_<name>.txt keeps the item's notes.
+## raylib examples draw in their own window: F11 / F12 are not seen there (yet).
 ######################################################################################
 
 constant kW = 900
@@ -31,6 +41,10 @@ constant kGamesRel = "LIB_GAMES/Vibecode3D_Games"
 constant kExamplesRel = "xt3D_Raylib_Livecode_Bridge/examples_xt"
 constant kRecipesRel = "LIB_GIF/recipes"
 constant kLogsRel = "LIB_GIF/RUNNER_LOGS"
+constant kKeybindsLib = "LIB_INPUT/livecode/lib_user_keybinds.livecodescript"
+constant kKeybindsFile = "LIB_GIF/livecode/SequentialRunner_keybinds.txt"
+constant kGrabMS = 100          -- 10 pictures a second while recording
+constant kGrabW = 480           -- picture width (height keeps the window's shape)
 
 local sAll         -- every item: kind TAB name TAB path (projects-relative), one a line
 local sShown       -- the lines of sAll that pass the filter, in the left list's order
@@ -47,6 +61,13 @@ local sPollMsg     -- the pending SQ.Poll
 local sBusy        -- true while moving to the next item
 local sKeysIn      -- true while the front script is in
 local sOpenBefore  -- the stacks open when the run started: never closed by the runner
+local sRec         -- the recording: "off", "on" or "paused"
+local sRecN        -- recordings made in this item so far
+local sRecLog      -- the current recording's input lines
+local sRecDir      -- the current recording's frames folder
+local sRecFrames   -- frames saved in the current recording
+local sGrabMsg     -- the pending SQ.Grab
+local sKeysApp     -- "SequentialRunner" once the user keybinds are loaded, else empty (fixed keys)
 local sEngineBefore -- the Vibecode3D engine library was in use before the run (else it goes after each game)
 
 -------------------------------------------------------------------- open / close
@@ -495,10 +516,12 @@ command SQ.RunLine pN
    put line pN of sOrder into sNow
    SQ.ShowOrder
    put empty into sLog
+   put "off" into sRec
+   put 0 into sRecN
    put false into sSawWindow
    put the milliseconds into sStartMS
    set the itemDel to tab
-   SQ.Bar pN & "/" & the number of lines of sOrder & ":" && item 1 of sNow && item 2 of sNow & "   (Escape: next; Quit or close: end the run)"
+   SQ.Bar pN & "/" & the number of lines of sOrder & ":" && item 1 of sNow && item 2 of sNow & "   (" & SQ.KeyWords("record") & ": record; Escape: next; Quit or close: end the run)"
    put SQ.Open(item 1 of sNow, item 2 of sNow, item 3 of sNow) into tWhy
    set the itemDel to ","
    if tWhy is not empty then
@@ -605,6 +628,7 @@ command SQ.CloseNow
    if sPollMsg is not empty then cancel sPollMsg
    put empty into sPollMsg
    if sNow is empty then exit SQ.CloseNow
+   SQ.RecEnd "the item closed"
    SQ.WriteLog
    set the itemDel to tab
    try
@@ -680,7 +704,8 @@ end SQ.Window
 -- from the front script: one line, ms since the item started
 command SQ.Input pWhat
    if sRunning is not true or sNow is empty then exit SQ.Input
-   put (the milliseconds - sStartMS) & tab & pWhat & return after sLog
+   if sRec is not "on" then exit SQ.Input         -- only while a recording is on (his word, k1-02)
+   put (the milliseconds - sStartMS) & tab & pWhat & return after sRecLog
 end SQ.Input
 
 command SQ.Note pText
@@ -694,6 +719,7 @@ command SQ.WriteLog
    put "# " & item 1 of sNow & ":" && item 2 of sNow & return & "# file: " & item 3 of sNow & return & \
          "# " & SQ.Stamp() & ", " & round((the milliseconds - sStartMS) / 1000, 1) & " s" & return into tHead
    if item 1 of sNow is "example" then put "# a raylib window reads its own keys: they are not in this log" & return after tHead
+   put "# recordings: " & sRecN & " (each: NN_name_NN.txt + .gif)" & return after tHead
    put "# ms" & tab & "what (key down/up = the rawKey code, click/release = button at x,y in the window)" & return after tHead
    put sRunDir & "/" & format("%02d", sAt) & "_" & item 2 of sNow & ".txt" into tFile
    set the itemDel to ","
@@ -711,6 +737,7 @@ command SQ.KeysOn
    end if
    insert the script of stack "RunnerKeys" into front
    put true into sKeysIn
+   SQ.LoadKeys
 end SQ.KeysOn
 
 function SQ.KeysIn
@@ -726,3 +753,193 @@ command SQ.KeysOff
    end try
    put false into sKeysIn
 end SQ.KeysOff
+
+-------------------------------------------------------------------- keybinds (LIB_INPUT user keybinds)
+-- loads the library from LIB_INPUT once (a host or a test may have it in use already) and this runner's
+-- keys; without it the fixed keys work: F11 record, F12 end, Escape next
+command SQ.LoadKeys
+   local tLib, tErr
+   put empty into sKeysApp
+   put SQ.Projects() & "/" & kKeybindsLib into tLib
+   try
+      if "LIB_USER_KEYBINDS" is not among the lines of the stacksInUse then
+         if there is not a file tLib then exit SQ.LoadKeys
+         start using stack tLib
+      end if
+      Keys.Load "SequentialRunner", SQ.Projects() & "/" & kKeybindsFile
+      if the result is empty then put "SequentialRunner" into sKeysApp
+   catch tErr
+      put empty into sKeysApp
+   end try
+end SQ.LoadKeys
+
+-- the front script asks: what does this key do here? record, end_recording, next, or empty
+function SQ.KeyAction pKey
+   local tAct, tErr
+   if sKeysApp is not empty then
+      try
+         put Keys.Action(pKey, sKeysApp) into tAct
+      catch tErr
+         put empty into tAct
+      end try
+      if tAct is not empty then return tAct
+      if pKey is 65307 then return "next"         -- the way out, whatever a file says
+      return empty
+   end if
+   switch pKey
+      case 65307
+         return "next"
+      case 65480
+         return "record"
+      case 65481
+         return "end_recording"
+   end switch
+   return empty
+end SQ.KeyAction
+
+function SQ.KeyWords pAction
+   local tKeys, tErr
+   if sKeysApp is not empty then
+      try
+         put Keys.Words(Keys.KeysOf(pAction, sKeysApp)) into tKeys
+      catch tErr
+      end try
+   end if
+   if tKeys is not empty then return tKeys
+   if pAction is "record" then return "F11"
+   if pAction is "end_recording" then return "F12"
+   return "Escape"
+end SQ.KeyWords
+
+function SQ.KeysApp
+   return sKeysApp
+end SQ.KeysApp
+
+-------------------------------------------------------------------- recording (F11 / F12)
+-- F11: off -> on (a new recording) -> paused -> on ...
+command SQ.RecToggle
+   if sRunning is not true or sNow is empty then exit SQ.RecToggle
+   switch sRec
+      case "on"
+         put "paused" into sRec
+         SQ.GrabStop
+         SQ.Note "recording " & sRecN & " paused"
+         break
+      case "paused"
+         put "on" into sRec
+         SQ.Note "recording " & sRecN & " on again"
+         SQ.Grab
+         break
+      default
+         add 1 to sRecN
+         put empty into sRecLog
+         put 0 into sRecFrames
+         put SQ.RecBase() & "_frames" into sRecDir
+         if there is not a folder sRecDir then create folder sRecDir
+         put "on" into sRec
+         SQ.Note "recording " & sRecN & " on"
+         SQ.Grab
+   end switch
+   SQ.RecBar
+end SQ.RecToggle
+
+-- F12 (or the item closing): this recording ends; the game keeps going
+command SQ.RecEnd pWhy
+   local tHead, tN
+   if sRec is not "on" and sRec is not "paused" then exit SQ.RecEnd
+   SQ.GrabStop
+   put "off" into sRec
+   if pWhy is empty then put "F12" into pWhy
+   SQ.Note "recording " & sRecN & " ended (" & pWhy & "), " & sRecFrames & " pictures"
+   set the itemDel to tab
+   put "# " & item 1 of sNow & ":" && item 2 of sNow & ", recording " & sRecN & return & \
+         "# " & SQ.Stamp() & ", " & sRecFrames & " pictures, " & (1000 / kGrabMS) & " a second" & return & \
+         "# ms (since the item started)" & tab & "what (key down/up = the rawKey code, click/release = button at x,y in the window)" & return into tHead
+   set the itemDel to ","
+   put textEncode(tHead & sRecLog, "UTF-8") into URL ("binfile:" & SQ.RecBase() & ".txt")
+   put empty into sRecLog
+   if sRecFrames > 0 then SQ.MakeGif
+   SQ.RecBar
+end SQ.RecEnd
+
+-- RUNNER_LOGS/<run>/NN_<name>_NN (no extension)
+function SQ.RecBase
+   set the itemDel to tab
+   return sRunDir & "/" & format("%02d", sAt) & "_" & item 2 of sNow & "_" & format("%02d", sRecN)
+end SQ.RecBase
+
+command SQ.RecBar
+   local tText
+   set the itemDel to tab
+   put sAt & "/" & the number of lines of sOrder & ":" && item 2 of sNow into tText
+   set the itemDel to ","
+   switch sRec
+      case "on"
+         put "   REC " & format("%02d", sRecN) & " (" & SQ.KeyWords("record") & ": pause, " & SQ.KeyWords("end_recording") & ": end)" after tText
+         break
+      case "paused"
+         put "   REC " & format("%02d", sRecN) & " PAUSED (" & SQ.KeyWords("record") & ": go on, " & SQ.KeyWords("end_recording") & ": end)" after tText
+         break
+      default
+         put "   " & sRecN & " recorded (" & SQ.KeyWords("record") & ": record; Escape: next)" after tText
+   end switch
+   SQ.Bar tText
+end SQ.RecBar
+
+function SQ.RecState
+   return sRec & "," & sRecN & "," & sRecFrames
+end SQ.RecState
+
+-- one picture of the game's card while the recording is on
+command SQ.Grab
+   local tW, tH, tErr
+   put empty into sGrabMsg
+   if sRec is not "on" or sRunning is not true then exit SQ.Grab
+   if sWindow is not empty and there is a stack sWindow and the mode of stack sWindow > 0 then
+      put the width of stack sWindow into tW
+      put the height of stack sWindow into tH
+      if tW > 0 and tH > 0 then
+         put round(tH * kGrabW / tW / 2) * 2 into tH
+         try
+            export snapshot from card 1 of stack sWindow at size kGrabW, tH to file (sRecDir & "/f_" & format("%05d", sRecFrames + 1) & ".png") as PNG
+            add 1 to sRecFrames
+         catch tErr
+         end try
+      end if
+   end if
+   send "SQ.Grab" to stack "SequentialRunner" in kGrabMS milliseconds
+   put the result into sGrabMsg
+end SQ.Grab
+
+command SQ.GrabStop
+   if sGrabMsg is not empty then cancel sGrabMsg
+   put empty into sGrabMsg
+end SQ.GrabStop
+
+-- the frames -> one GIF, by ffmpeg in the background (Windows); the frames go once the GIF is made
+function SQ.GifCommand pBase
+   local tDir, tGif, tVf
+   put pBase & "_frames" into tDir
+   put pBase & ".gif" into tGif
+   replace "/" with "\" in tDir
+   replace "/" with "\" in tGif
+   put "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" into tVf
+   return "cmd.exe /c ffmpeg -y -loglevel error -framerate " & (1000 / kGrabMS) & " -i " & quote & tDir & "\f_%05d.png" & quote & \
+         " -vf " & quote & tVf & quote & " " & quote & tGif & quote & " && rmdir /s /q " & quote & tDir & quote
+end SQ.GifCommand
+
+command SQ.MakeGif
+   local tCmd, tErr
+   put SQ.GifCommand(SQ.RecBase()) into tCmd
+   if the platform is not "Win32" then
+      SQ.Note "GIF not made here (needs Windows ffmpeg): " & tCmd
+      exit SQ.MakeGif
+   end if
+   try
+      set the hideConsoleWindows to true
+      open process tCmd for neither              -- never waits: the game keeps going
+      SQ.Note "GIF being made: " & SQ.LastPart(SQ.RecBase()) & ".gif"
+   catch tErr
+      SQ.Note "GIF could not start: " & line 1 of tErr
+   end try
+end SQ.MakeGif

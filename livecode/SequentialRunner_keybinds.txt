@@ -1,0 +1,5 @@
+# Sequential Runner keys (LIB_INPUT user keybinds). Your own copy: Documents/Data/Keybinds/SequentialRunner_keybinds.txt
+# action TAB keys TAB note [TAB fixed]. Keys by name: F11, Ctrl+R, Shift+F12; more than one: F11|Ctrl+R
+record	F11	start a recording; again: pause / go on
+end_recording	F12	end this recording (the game keeps going; the next record starts the next one)
+next	Escape	close this item and open the next (ends a recording that is on)	fixed

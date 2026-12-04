@@ -14,6 +14,15 @@ if there is a folder (tW & "/LIB_GIF/RUNNER_LOGS") then
    repeat for each line tF in the folders
       if tF is not ".." and tF is not "." then
          set the defaultFolder to (tW & "/LIB_GIF/RUNNER_LOGS/" & tF)
+         repeat for each line tG in the folders
+            if tG is ".." or tG is "." then next repeat
+            set the defaultFolder to (tW & "/LIB_GIF/RUNNER_LOGS/" & tF & "/" & tG)
+            repeat for each line tLine in the files
+               delete file tLine
+            end repeat
+            set the defaultFolder to (tW & "/LIB_GIF/RUNNER_LOGS/" & tF)
+            delete folder tG
+         end repeat
          repeat for each line tG in the files
             delete file tG
          end repeat
@@ -45,6 +54,18 @@ put ck("compiles", the result, empty) & return after tLog
 save stack "SequentialRunner" as (tW & "/LIB_GIF/livecode/_tmp_sq.livecode")
 put ck("saved in the work folder", the result & "|" & the filename of stack "SequentialRunner", "|" & tW & "/LIB_GIF/livecode/_tmp_sq.livecode") & return after tLog
 put url ("binfile:/home/igame3d/projects/LIB_GIF/livecode/runner_keys.livecodescript") into url ("binfile:" & tW & "/LIB_GIF/livecode/runner_keys.livecodescript")
+-- the user keybinds (LIB_INPUT): the library and key names copied in, the runner's keys file; the user's copy
+-- goes to the work folder's Data/Keybinds (the library is put in use first, pointed there)
+repeat for each item tF in "LIB_INPUT,LIB_INPUT/livecode,LIB_INPUT/Input,LIB_INPUT/Input/Default,Data,Data/Keybinds"
+   if there is not a folder (tW & "/" & tF) then create folder (tW & "/" & tF)
+end repeat
+repeat for each item tF in "LIB_INPUT/livecode/lib_user_keybinds.livecodescript,LIB_INPUT/Input/Default/keybind_keys.txt,LIB_GIF/livecode/SequentialRunner_keybinds.txt"
+   put url ("binfile:/home/igame3d/projects/" & tF) into url ("binfile:" & tW & "/" & tF)
+end repeat
+if there is a file (tW & "/Data/Keybinds/SequentialRunner_keybinds.txt") then delete file (tW & "/Data/Keybinds/SequentialRunner_keybinds.txt")
+if "LIB_USER_KEYBINDS" is among the lines of the stacksInUse then stop using stack "LIB_USER_KEYBINDS"
+start using stack (tW & "/LIB_INPUT/livecode/lib_user_keybinds.livecodescript")
+Keys.UseFolder (tW & "/Data/Keybinds")
 put value("SQ.Projects()", stack "SequentialRunner") into tText
 if tText is not tW then
    put " [" & tText & "] [" & the effective filename of stack "SequentialRunner" & "]" into tText
@@ -102,30 +123,92 @@ try
    put ck("the item's stack is open", there is a stack "SqItemStack", true) & return after tLog
    put ck("the runner knows its window", value("SQ.Window()", stack "SequentialRunner"), "SqItemStack") & return after tLog
    put ck("the front script is in", value("SQ.KeysIn()", stack "SequentialRunner") and the frontScripts contains "RunnerKeys" or the frontScripts contains "runner_keys", true) & return after tLog
-   -- keys through the front script, as a real key press reaches it
+   put ck("the runner's keys come from the user keybinds", value("SQ.KeysApp()", stack "SequentialRunner"), "SequentialRunner") & return after tLog
+   put ck("the user's copy of the runner's keys is written", there is a file (tW & "/Data/Keybinds/SequentialRunner_keybinds.txt"), true) & return after tLog
+   put ck("F11 is record, F12 end, Escape next", value("SQ.KeyAction(65480)", stack "SequentialRunner") & "," & value("SQ.KeyAction(65481)", stack "SequentialRunner") & "," & value("SQ.KeyAction(65307)", stack "SequentialRunner"), "record,end_recording,next") & return after tLog
+   -- keys through the front script, as a real key press reaches it; before F11 nothing is recorded
+   send "rawKeyDown 97" to card 1 of stack "SqItemStack"
+   send "rawKeyDown 65480" to card 1 of stack "SqItemStack"
+   wait 350 milliseconds with messages
+   set the itemDel to ","
+   put value("SQ.RecState()", stack "SequentialRunner") into tLine
+   put ck("F11: recording 1 on", item 1 to 2 of tLine, "on,1") & return after tLog
+   put ck("F11: pictures are being saved", item 3 of tLine >= 2, true) & return after tLog
    send "rawKeyDown 119" to card 1 of stack "SqItemStack"
    send "rawKeyUp 119" to card 1 of stack "SqItemStack"
    send "SQ.Input" && quote & "click 1 10,20 SqItemStack" & quote to stack "SequentialRunner"
-   -- Escape through the front script: the item closes, its log is written, the run ends (it was the last)
+   send "rawKeyDown 65480" to card 1 of stack "SqItemStack"
+   wait 20 milliseconds with messages
+   put value("SQ.RecState()", stack "SequentialRunner") into tLine
+   put ck("F11 again: paused", item 1 of tLine, "paused") & return after tLog
+   send "rawKeyDown 120" to card 1 of stack "SqItemStack"
+   wait 300 milliseconds with messages
+   put ck("paused: no pictures", item 3 of value("SQ.RecState()", stack "SequentialRunner"), item 3 of tLine) & return after tLog
+   send "rawKeyDown 65480" to card 1 of stack "SqItemStack"
+   wait 250 milliseconds with messages
+   put ck("F11 a third time: the same recording on again", item 1 to 2 of value("SQ.RecState()", stack "SequentialRunner"), "on,1") & return after tLog
+   put value("SQ.RecState()", stack "SequentialRunner") into tLine
+   send "rawKeyDown 65481" to card 1 of stack "SqItemStack"
+   wait 20 milliseconds with messages
+   put ck("F12: the recording ends, the item goes on", item 1 of value("SQ.RecState()", stack "SequentialRunner") & "|" & value("SQ.Running()", stack "SequentialRunner") & "|" & (there is a stack "SqItemStack"), "off|true|true") & return after tLog
+   put ck("F12 does not close the window", the mode of stack "SqItemStack" > 0, true) & return after tLog
+   put item 3 of tLine into tN
+   -- a second recording, ended by Escape
+   send "rawKeyDown 65480" to card 1 of stack "SqItemStack"
+   wait 150 milliseconds with messages
+   put ck("F11 after F12: recording 2", item 1 to 2 of value("SQ.RecState()", stack "SequentialRunner"), "on,2") & return after tLog
+   send "rawKeyDown 101" to card 1 of stack "SqItemStack"
+   -- Escape through the front script: the recording ends, the item closes, its log is written, the run ends (it was the last)
    send "rawKeyDown 65307" to card 1 of stack "SqItemStack"
    wait 50 milliseconds with messages
    put ck("the run ended", value("SQ.Running()", stack "SequentialRunner"), false) & return after tLog
    put ck("the item's stack closed", the mode of stack "SqItemStack" is 0 or there is not a stack "SqItemStack", true) & return after tLog
    put ck("the front script is out", value("SQ.KeysIn()", stack "SequentialRunner") or the frontScripts contains "runner_keys", false) & return after tLog
    put ck("the bar says done", field "Bar" of stack "SequentialRunner" begins with "Done: 1 items", true) & return after tLog
-   -- the input log
+   -- the logs
    put the defaultFolder into tLine
    set the defaultFolder to (tW & "/LIB_GIF/RUNNER_LOGS")
    put the folders into tFiles
    filter tFiles without ".."
    set the defaultFolder to tLine
    put ck("one run folder", the number of lines of tFiles, 1) & return after tLog
-   put url ("file:" & tW & "/LIB_GIF/RUNNER_LOGS/" & line 1 of tFiles & "/01_StackTool.txt") into tText
-   put ck("the log names the item", line 1 of tText, "# stack: StackTool") & return after tLog
-   put ck("the key is logged", tText contains (tab & "key down 119"), true) & return after tLog
-   put ck("the click is logged", tText contains (tab & "click 1 10,20 SqItemStack"), true) & return after tLog
-   put ck("key up logged", tText contains (tab & "key up 119"), true) & return after tLog
-   put ck("Escape is not logged (it means next)", tText contains "65307", false) & return after tLog
+   put tW & "/LIB_GIF/RUNNER_LOGS/" & line 1 of tFiles into tF
+   put url ("file:" & tF & "/01_StackTool.txt") into tText
+   put ck("the item's log names the item", line 1 of tText, "# stack: StackTool") & return after tLog
+   put ck("the item's log counts 2 recordings", tText contains "# recordings: 2", true) & return after tLog
+   put ck("the item's log has the notes", tText contains "recording 1 paused" and tText contains "recording 2 ended (the item closed)", true) & return after tLog
+   put ck("the item's log has no keys", tText contains (tab & "key down"), false) & return after tLog
+   put url ("file:" & tF & "/01_StackTool_01.txt") into tText
+   put ck("recording 1: its own log", line 1 of tText, "# stack: StackTool, recording 1") & return after tLog
+   put ck("recording 1: the key is logged", tText contains (tab & "key down 119"), true) & return after tLog
+   put ck("recording 1: the click is logged", tText contains (tab & "click 1 10,20 SqItemStack"), true) & return after tLog
+   put ck("recording 1: key up logged", tText contains (tab & "key up 119"), true) & return after tLog
+   put ck("recording 1: nothing from before F11 or while paused", tText contains "key down 97" or tText contains "key down 120", false) & return after tLog
+   put ck("recording 1: the runner's keys are not logged", tText contains "65480" or tText contains "65481" or tText contains "65307", false) & return after tLog
+   put url ("file:" & tF & "/01_StackTool_02.txt") into tText
+   put ck("recording 2: ended by Escape, its key logged", tText contains (tab & "key down 101"), true) & return after tLog
+   put the defaultFolder into tLine
+   set the defaultFolder to (tF & "/01_StackTool_01_frames")
+   put the files into tFiles
+   set the defaultFolder to tLine
+   filter tFiles with "f_*.png"
+   put ck("recording 1: one PNG a picture", the number of lines of tFiles, tN) & return after tLog
+   put url ("binfile:" & tF & "/01_StackTool_01_frames/f_00001.png") into tText
+   put ck("a picture is a PNG", byte 2 to 4 of tText, "PNG") & return after tLog
+   put value("SQ.GifCommand(" & quote & "C:/x/01_A_01" & quote & ")", stack "SequentialRunner") into tText
+   put ck("the GIF command: ffmpeg on the frames, then the frames go", tText contains ("-i " & quote & "C:\x\01_A_01_frames\f_%05d.png" & quote) and tText contains (quote & "C:\x\01_A_01.gif" & quote) and tText contains "&& rmdir /s /q", true) & return after tLog
+   -- the user's own keys win: F9 records, F11 is an ordinary key then
+   put "record" & tab & "F9" & return into tText
+   put textEncode(tText, "UTF-8") into url ("binfile:" & tW & "/Data/Keybinds/SequentialRunner_keybinds.txt")
+   if there is a stack "SqItemStack" then delete stack "SqItemStack"
+   send "SQ.Start" to stack "SequentialRunner"
+   put ck("the user's F9 records", value("SQ.KeyAction(65478)", stack "SequentialRunner") & "," & value("SQ.KeyAction(65480)", stack "SequentialRunner"), "record,") & return after tLog
+   send "rawKeyDown 65478" to card 1 of stack "SqItemStack"
+   wait 20 milliseconds with messages
+   put ck("F9 starts the recording", item 1 of value("SQ.RecState()", stack "SequentialRunner"), "on") & return after tLog
+   send "rawKeyDown 65307" to card 1 of stack "SqItemStack"
+   wait 50 milliseconds with messages
+   delete file (tW & "/Data/Keybinds/SequentialRunner_keybinds.txt")
    -- a stack open before the run stays open; closing the runner mid-run takes the front script out
    if there is a stack "SqItemStack" then delete stack "SqItemStack"
    open stack (tW & "/LIB_TOOL/item_stack.livecodescript")
