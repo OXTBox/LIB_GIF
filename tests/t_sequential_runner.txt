@@ -201,7 +201,12 @@ try
    put value("SQ.GifCommand(" & quote & "C:/x/01_A_01" & quote & ",7.5)", stack "SequentialRunner") into tText
    put ck("the GIF plays at the speed really taken", tText contains "-framerate 7.5 ", true) & return after tLog
    put ck("the GIF command: ffmpeg on the frames, then the frames go", tText contains ("-i " & quote & "C:\x\01_A_01_frames\f_%05d.png" & quote) and tText contains (quote & "C:\x\01_A_01.gif" & quote) and tText contains "&& rmdir /s /q", true) & return after tLog
+   put ck("ffmpeg keeps going when the picture format changes", tText contains "-reinit_filter 0 -i", true) & return after tLog
    put ck("ffmpeg's errors go to a file that is removed once the GIF is made", tText contains ("2> " & quote & "C:\x\01_A_01_gif_error.txt" & quote) and tText contains ("&& del " & quote & "C:\x\01_A_01_gif_error.txt" & quote), true) & return after tLog
+   local tFolderWas
+   put the defaultFolder into tFolderWas
+   get value("SQ.StartWin(" & quote & "true" & quote & ")", stack "SequentialRunner")
+   put ck("starting a background program puts the current folder back", the defaultFolder, tFolderWas) & return after tLog
    -- the user's own keys win: F9 records, F11 is an ordinary key then
    put "record" & tab & "F9" & return into tText
    put textEncode(tText, "UTF-8") into url ("binfile:" & tW & "/Data/Keybinds/SequentialRunner_keybinds.txt")

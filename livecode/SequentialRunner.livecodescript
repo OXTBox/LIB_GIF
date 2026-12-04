@@ -478,8 +478,22 @@ command SQ.Explore
       exit SQ.Explore
    end if
    replace "/" with "\" in tPath
-   open process ("explorer.exe /select," & quote & tPath & quote) for neither
+   get SQ.StartWin("explorer.exe /select," & quote & tPath & quote)
 end SQ.Explore
+
+-- start a Windows program in the background; returns what open process said (empty = started).
+-- The current folder must be a Windows one while it starts: with a game's \\wsl folder current,
+-- cmd.exe never ran (owner's first F-key run, 3 Dec: 94 recordings, no GIF). It is put back after.
+function SQ.StartWin pCmd
+   local tWas, tWhy
+   put the defaultFolder into tWas
+   set the defaultFolder to specialFolderPath("temporary")
+   set the hideConsoleWindows to true
+   open process pCmd for neither              -- never waits: the game keeps going
+   put the result into tWhy
+   set the defaultFolder to tWas
+   return tWhy
+end SQ.StartWin
 
 -------------------------------------------------------------------- running a run
 command SQ.Start
@@ -953,24 +967,25 @@ function SQ.GifCommand pBase, pFPS
    replace "/" with "\" in tDir
    replace "/" with "\" in tGif
    replace "/" with "\" in tErr
+   -- -reinit_filter 0: the engine saves a few-colour picture in a colour-table PNG, the rest in full colour;
+   -- without it ffmpeg kept only one kind (CrossTraffic 3 Dec: 6 frames of 48)
    put "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" into tVf
-   return "cmd.exe /c ffmpeg -y -loglevel error -framerate " & pFPS & " -i " & quote & tDir & "\f_%05d.png" & quote & \
+   return "cmd.exe /c ffmpeg -y -loglevel error -framerate " & pFPS & " -reinit_filter 0 -i " & quote & tDir & "\f_%05d.png" & quote & \
          " -vf " & quote & tVf & quote & " " & quote & tGif & quote & " 2> " & quote & tErr & quote & \
          " && rmdir /s /q " & quote & tDir & quote & " && del " & quote & tErr & quote
 end SQ.GifCommand
 
 command SQ.MakeGif
-   local tCmd, tErr
+   local tCmd, tErr, tWhy
    put SQ.GifCommand(SQ.RecBase(), SQ.RecFPS()) into tCmd
    if the platform is not "Win32" then
       SQ.Note "GIF not made here (needs Windows ffmpeg): " & tCmd
       exit SQ.MakeGif
    end if
    try
-      set the hideConsoleWindows to true
-      open process tCmd for neither              -- never waits: the game keeps going
+      put SQ.StartWin(tCmd) into tWhy
       SQ.Note "GIF being made: " & SQ.LastPart(SQ.RecBase()) & ".gif" & \
-            " (process: " & the result & ") command: " & tCmd
+            " (process: " & tWhy & ") command: " & tCmd
    catch tErr
       SQ.Note "GIF could not start: " & line 1 of tErr
    end try
