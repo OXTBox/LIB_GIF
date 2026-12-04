@@ -140,6 +140,23 @@ try
    send "closeStack" to card 1 of stack "SequenceLauncher"
    put ck("closing the launcher stops the run", value("SQ.Running()", stack "SequenceLauncher"), false) & return after tLog
    put ck("closing the launcher takes the front script out", value("SQ.KeysIn()", stack "SequenceLauncher") or the frontScripts contains "sequence_keys", false) & return after tLog
+   -- f1-17: Quit in the Game Player (or a close box) closes the window mid-run: the WHOLE run ends, never next
+   if there is a stack "SqItemStack" then delete stack "SqItemStack"
+   send "menuPick" && quote & "Clear the list" & quote to stack "SequenceLauncher"
+   send "SQ.Add" && quote & "stack" & tab & "StackTool" & tab & "LIB_TOOL/item_stack.livecodescript" & quote to stack "SequenceLauncher"
+   send "SQ.Add" && quote & "stack" & tab & "StackTool2" & tab & "LIB_TOOL/item_stack.livecodescript" & quote to stack "SequenceLauncher"
+   set the hilitedLine of field "Order" of stack "SequenceLauncher" to 1
+   send "SQ.Start" to stack "SequenceLauncher"
+   put ck("quit test: running", value("SQ.Running()", stack "SequenceLauncher"), true) & return after tLog
+   close stack "SqItemStack"
+   send "SQ.Poll" to stack "SequenceLauncher"
+   wait 50 milliseconds with messages
+   put ck("Quit / close box ends the run", value("SQ.Running()", stack "SequenceLauncher"), false) & return after tLog
+   put ck("Quit does not open the next item", there is a stack "SqItemStack" and the mode of stack "SqItemStack" > 0, false) & return after tLog
+   put ck("Quit takes the front script out", value("SQ.KeysIn()", stack "SequenceLauncher") or the frontScripts contains "sequence_keys", false) & return after tLog
+   put ck("the bar says the run stopped", field "Bar" of stack "SequenceLauncher" begins with "Run stopped at 1/2: StackTool was closed", true) & return after tLog
+   put ck("Start goes on from the next line", the hilitedLine of field "Order" of stack "SequenceLauncher", 2) & return after tLog
+   send "menuPick" && quote & "Clear the list" & quote to stack "SequenceLauncher"
    -- a missing file is skipped, not a stop
    send "SQ.Add" && quote & "stack" & tab & "Gone" & tab & "LIB_TOOL/nothing.livecodescript" & quote to stack "SequenceLauncher"
    put ck("Open says why for a missing file", value("SQ.Open(" & quote & "stack" & quote & "," & quote & "Gone" & quote & "," & quote & "LIB_TOOL/nothing.livecodescript" & quote & ")", stack "SequenceLauncher"), "no file LIB_TOOL/nothing.livecodescript") & return after tLog

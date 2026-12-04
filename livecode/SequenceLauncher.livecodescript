@@ -15,6 +15,8 @@ script "SequenceLauncher"
 ## by the front script sequence_keys.livecodescript. A raylib example draws in its own raylib window,
 ## which reads the keyboard itself: its keys are not seen (the log says so). Escape in a raylib
 ## window stops the example; the launcher sees its window close and goes on.
+## Quit (the Game Player's ... menu) or a close box on a game or tool window ENDS THE RUN (f1-17):
+## only Escape means next. Start then goes on from the line after the one closed.
 ##
 ## Games and tool cards open through LIB_DEV/livecode/game_launch.livecodescript (GL.Open, as the
 ## Game_Player app does), so in a sequence Escape means "next", not pause.
@@ -496,7 +498,7 @@ command SQ.RunLine pN
    put false into sSawWindow
    put the milliseconds into sStartMS
    set the itemDel to tab
-   SQ.Bar pN & "/" & the number of lines of sOrder & ":" && item 1 of sNow && item 2 of sNow & "   (Escape: next)"
+   SQ.Bar pN & "/" & the number of lines of sOrder & ":" && item 1 of sNow && item 2 of sNow & "   (Escape: next; Quit or close: end the run)"
    put SQ.Open(item 1 of sNow, item 2 of sNow, item 3 of sNow) into tWhy
    set the itemDel to ","
    if tWhy is not empty then
@@ -550,7 +552,7 @@ end SQ.Open
 
 -- 3 times a second: has the item gone by itself (Quit in a game, a window closed, a raylib window shut)?
 command SQ.Poll
-   local tGone, tReady, tErr
+   local tGone, tClosed, tReady, tErr
    if sRunning is not true then exit SQ.Poll
    put false into tGone
    set the itemDel to tab
@@ -566,13 +568,20 @@ command SQ.Poll
          put true into tGone                       -- its window never came up
       end if
    else
+      -- a game or tool window gone = Quit in its ... menu or its close box: the whole run ends
+      -- (only Escape means next)
       if sWindow is empty or there is not a stack sWindow then
-         put true into tGone
+         put true into tClosed
       else if the mode of stack sWindow is 0 then
-         put true into tGone
+         put true into tClosed
       end if
    end if
    set the itemDel to ","
+   if tClosed is true then
+      SQ.Note "the window was closed (Quit or its close box): the run ends"
+      SQ.EndRun
+      exit SQ.Poll
+   end if
    if tGone then
       SQ.Note "the item ended by itself"
       SQ.Next
@@ -628,6 +637,25 @@ command SQ.Finish
    SQ.Bar "Done:" && the number of lines of sOrder && "items. Input logs in" && kLogsRel & "/" & SQ.LastPart(sRunDir)
    go stack "SequenceLauncher"
 end SQ.Finish
+
+-- Quit or a close box during a run: log it, stop, and pick the next line so Start goes on from there
+command SQ.EndRun
+   local tAt, tName
+   put sAt into tAt
+   set the itemDel to tab
+   put item 2 of sNow into tName
+   set the itemDel to ","
+   SQ.CloseNow
+   put false into sRunning
+   SQ.KeysOff
+   if tAt is a number and tAt < the number of lines of sOrder then
+      set the hilitedLine of field "Order" of stack "SequenceLauncher" to tAt + 1
+      SQ.Bar "Run stopped at" && tAt & "/" & the number of lines of sOrder & ":" && tName && "was closed. Start goes on from the next line."
+   else
+      SQ.Bar "Run stopped:" && tName && "was closed (the last item). Input logs in" && kLogsRel & "/" & SQ.LastPart(sRunDir)
+   end if
+   go stack "SequenceLauncher"
+end SQ.EndRun
 
 command SQ.StopAll
    if sRunning is true then SQ.CloseNow
