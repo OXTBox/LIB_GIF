@@ -250,6 +250,45 @@ try
    put ck("the bar says the run stopped", field "Bar" of stack "SequentialRunner" begins with "Run stopped at 1/2: StackTool was closed", true) & return after tLog
    put ck("Start goes on from the next line", the hilitedLine of field "Order" of stack "SequentialRunner", 2) & return after tLog
    send "menuPick" && quote & "Clear the list" & quote to stack "SequentialRunner"
+   -- k1-04: a tool saved hidden (BitEditor, AUDIO: create invisible stack) or script-only (always loads hidden) shows
+   if there is a stack "SqItemStack" then delete stack "SqItemStack"
+   if there is a stack "SqHidden" then delete stack "SqHidden"
+   create invisible stack "SqHidden"
+   set the script of stack "SqHidden" to "on closeStackRequest" & return & "hide me" & return & "end closeStackRequest"
+   set the destroyStack of stack "SqHidden" to true
+   save stack "SqHidden" as (tW & "/LIB_TOOL/hidden_stack.livecode")
+   delete stack "SqHidden"
+   set the defaultStack to "SequentialRunner"
+   put ck("the made-up tool is saved hidden", the visible of stack (tW & "/LIB_TOOL/hidden_stack.livecode"), false) & return after tLog
+   send "SQ.Add" && quote & "stack" & tab & "HiddenTool" & tab & "LIB_TOOL/hidden_stack.livecode" & quote to stack "SequentialRunner"
+   send "SQ.Add" && quote & "stack" & tab & "StackTool" & tab & "LIB_TOOL/item_stack.livecodescript" & quote to stack "SequentialRunner"
+   set the hilitedLine of field "Order" of stack "SequentialRunner" to 1
+   send "SQ.Start" to stack "SequentialRunner"
+   put ck("a tool saved hidden shows", the visible of stack "SqHidden" & "," & (the mode of stack "SqHidden" > 0), "true,true") & return after tLog
+   send "rawKeyDown 65307" to card 1 of stack "SqHidden"
+   wait 50 milliseconds with messages
+   put ck("a script-only tool shows", the visible of stack "SqItemStack" & "," & (the mode of stack "SqItemStack" > 0), "true,true") & return after tLog
+   send "rawKeyDown 65307" to card 1 of stack "SqItemStack"
+   wait 50 milliseconds with messages
+   -- a close box that only hides (AUDIO) ends the run too
+   set the hilitedLine of field "Order" of stack "SequentialRunner" to 1
+   send "SQ.Start" to stack "SequentialRunner"
+   send "closeStackRequest" to stack "SqHidden"
+   send "SQ.Poll" to stack "SequentialRunner"
+   wait 50 milliseconds with messages
+   put ck("a close box that hides the tool ends the run", value("SQ.Running()", stack "SequentialRunner"), false) & return after tLog
+   if value("SQ.Running()", stack "SequentialRunner") then send "SQ.StopAll" to stack "SequentialRunner"
+   -- open but hidden before the run (a game's AUDIO): shown for its turn, hidden again after, still open
+   go invisible stack (tW & "/LIB_TOOL/hidden_stack.livecode")
+   set the hilitedLine of field "Order" of stack "SequentialRunner" to 1
+   send "SQ.Start" to stack "SequentialRunner"
+   put ck("hidden before the run: shows in its turn", the visible of stack "SqHidden", true) & return after tLog
+   send "rawKeyDown 65307" to card 1 of stack "SqHidden"
+   wait 50 milliseconds with messages
+   put ck("hidden before the run: hidden again, still open", the visible of stack "SqHidden" & "," & (the mode of stack "SqHidden" > 0), "false,true") & return after tLog
+   send "SQ.StopAll" to stack "SequentialRunner"
+   delete stack "SqHidden"
+   send "menuPick" && quote & "Clear the list" & quote to stack "SequentialRunner"
    -- a missing file is skipped, not a stop
    send "SQ.Add" && quote & "stack" & tab & "Gone" & tab & "LIB_TOOL/nothing.livecodescript" & quote to stack "SequentialRunner"
    put ck("Open says why for a missing file", value("SQ.Open(" & quote & "stack" & quote & "," & quote & "Gone" & quote & "," & quote & "LIB_TOOL/nothing.livecodescript" & quote & ")", stack "SequentialRunner"), "no file LIB_TOOL/nothing.livecodescript") & return after tLog
