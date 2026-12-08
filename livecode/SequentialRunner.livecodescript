@@ -598,6 +598,7 @@ command SQ.ShowItem pStack
    if pStack is empty or there is not a stack pStack then exit SQ.ShowItem
    if the visible of stack pStack then exit SQ.ShowItem
    show stack pStack
+   go stack pStack                               -- in front of the runner
    put true into sHadToShow
 end SQ.ShowItem
 
@@ -625,7 +626,7 @@ command SQ.Poll
          put true into tClosed
       else if the mode of stack sWindow is 0 then
          put true into tClosed
-      else if item 1 of sNow is "stack" and not the visible of stack sWindow then
+      else if sHadToShow is true and not the visible of stack sWindow then
          put true into tClosed                     -- a close box that only hides (AUDIO)
       end if
    end if
