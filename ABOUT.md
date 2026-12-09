@@ -155,5 +155,8 @@ card saved 10 times a second (480 wide PNGs); then ffmpeg makes `NN_<name>_NN.gi
 the frames. Escape, Quit or closing the runner end a recording that is on. Keys from
 `livecode/SequentialRunner_keybinds.txt` through LIB_INPUT's user keybinds (your copy:
 `Documents/Data/Keybinds/SequentialRunner_keybinds.txt`; Escape fixed). raylib examples: F11/F12 not seen yet.
-Test (no window, 67 checks):
+**Tools that open hidden (k1-04):** a stack saved hidden (BitEditor, AUDIO) or script-only (energy editor, Face
+Studio) stays hidden after `open stack`; the runner shows it (`SQ.ShowItem`). One that was open but hidden before the
+run is hidden again after its turn. A tool whose close box only hides it (AUDIO) ends the run like any other.
+Test (no window, 80 checks):
 `python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py tests/t_sequential_runner.txt`.

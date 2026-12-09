@@ -58,6 +58,7 @@ local sRunDir      -- this run's log folder
 local sLog         -- this item's log lines
 local sStartMS     -- when this item started
 local sPollMsg     -- the pending SQ.Poll
+local sHadToShow   -- true when the runner had to show the item's window (it was hidden)
 local sBusy        -- true while moving to the next item
 local sKeysIn      -- true while the front script is in
 local sOpenBefore  -- the stacks open when the run started: never closed by the runner
@@ -585,9 +586,21 @@ function SQ.Open pKind, pName, pPath
          end try
          if there is a stack tFile then put the short name of stack tFile into sWindow
          if sWindow is empty then put line 1 of the openStacks into sWindow
+         SQ.ShowItem sWindow
    end switch
    return empty
 end SQ.Open
+
+-- a tool can open hidden: saved hidden (BitEditor, AUDIO: made with "create invisible stack") or script-only
+-- (always loads hidden). "open stack" leaves it so: show it (k1-04)
+command SQ.ShowItem pStack
+   put false into sHadToShow
+   if pStack is empty or there is not a stack pStack then exit SQ.ShowItem
+   if the visible of stack pStack then exit SQ.ShowItem
+   show stack pStack
+   go stack pStack                               -- in front of the runner
+   put true into sHadToShow
+end SQ.ShowItem
 
 -- 3 times a second: has the item gone by itself (Quit in a game, a window closed, a raylib window shut)?
 command SQ.Poll
@@ -613,6 +626,8 @@ command SQ.Poll
          put true into tClosed
       else if the mode of stack sWindow is 0 then
          put true into tClosed
+      else if item 1 of sNow is "stack" and not the visible of stack sWindow then
+         put true into tClosed                     -- a close box that only hides (AUDIO)
       end if
    end if
    set the itemDel to ","
@@ -649,7 +664,10 @@ command SQ.CloseNow
    set the itemDel to tab
    try
       if sWindow is "SequentialRunner" or sWindow is among the lines of sOpenBefore then
-         -- open before the run: it stays
+         -- open before the run: it stays (hidden again if the runner showed it: a game's AUDIO)
+         if sHadToShow is true and there is a stack sWindow then
+            hide stack sWindow
+         end if
       else if item 1 of sNow is "example" and there is a stack sWindow then
          send "xtExStop" to stack sWindow
          close stack sWindow
@@ -668,6 +686,7 @@ command SQ.CloseNow
    set the itemDel to ","
    put empty into sNow
    put empty into sWindow
+   put false into sHadToShow
 end SQ.CloseNow
 
 command SQ.Finish
