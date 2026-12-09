@@ -30,7 +30,14 @@ script "SequentialRunner"
 ## While a recording is on (not paused): every key and click goes into NN_<name>_NN.txt, and the game's card
 ## is saved as a picture 10 times a second (NN_<name>_NN_frames/); at the end ffmpeg (Windows) makes
 ## NN_<name>_NN.gif from them in the background and removes the frames. NN_<name>.txt keeps the item's notes.
-## raylib examples draw in their own window: F11 / F12 are not seen there (yet).
+## raylib examples (tube k1-03) draw in their own window, which reads the keyboard itself: the runner's front
+## script steps into every example's xtExDraw (each frame, after the example drew, before EndDrawing), asks
+## raylib for the record / end_recording keys (their raylib numbers from the same keybinds file) and hands the
+## frame to the bridge's GIF maker (xt3d_GifBegin / GifFrame / GifEnd, msf_gif in C, round 12): the GIF is
+## written by the bridge, no frames folder, no ffmpeg. A red REC mark is drawn after the picture (never in
+## the GIF). While an example runs, the run's folder is the current folder, so raylib's own F12 screenshot
+## (on in our raylib build) lands there too: it is renamed NN_<name>_screenshotNNN.png. Keys typed in a raylib
+## window are still not in the input logs.
 ######################################################################################
 
 constant kW = 900
@@ -72,6 +79,10 @@ local sRecOnMS     -- milliseconds the current recording has been on (not paused
 local sRecSince    -- when it was last switched on
 local sKeysApp     -- "SequentialRunner" once the user keybinds are loaded, else empty (fixed keys)
 local sEngineBefore -- the Vibecode3D engine library was in use before the run (else it goes after each game)
+local sExKeys      -- an example's keys: action TAB raylib key number TAB modifiers (C, A, S), one a line
+local sExGif       -- true while the bridge's GIF maker holds a recording of an example
+local sExLastMS    -- when the bridge took the last picture
+local sExFolderWas -- the current folder before an example started (put back after it)
 
 -------------------------------------------------------------------- open / close
 -- (only this stack's own messages reach this script: the items open as stacks of their own)
@@ -569,6 +580,10 @@ function SQ.Open pKind, pName, pPath
          put "Play" && pName into sWindow
          break
       case "example"
+         -- the run's folder is current while it runs: raylib takes its save folder from it when the window
+         -- opens (its own F12 screenshot), and a file an example saves by a bare name lands there too
+         put the defaultFolder into sExFolderWas
+         set the defaultFolder to sRunDir
          -- it starts itself when it opens; already open (stopped with Esc): start it again
          if there is a stack pName and the mode of stack pName > 0 then
             go stack pName
@@ -660,6 +675,7 @@ command SQ.CloseNow
    put empty into sPollMsg
    if sNow is empty then exit SQ.CloseNow
    SQ.RecEnd "the item closed"
+   if sExFolderWas is not empty then SQ.ExShots   -- named (and noted) before the item's log is written
    SQ.WriteLog
    set the itemDel to tab
    try
@@ -684,6 +700,10 @@ command SQ.CloseNow
    catch tErr
    end try
    set the itemDel to ","
+   if sExFolderWas is not empty then
+      set the defaultFolder to sExFolderWas
+      put empty into sExFolderWas
+   end if
    put empty into sNow
    put empty into sWindow
    put false into sHadToShow
@@ -753,7 +773,7 @@ command SQ.WriteLog
    set the itemDel to tab
    put "# " & item 1 of sNow & ":" && item 2 of sNow & return & "# file: " & item 3 of sNow & return & \
          "# " & SQ.Stamp() & ", " & round((the milliseconds - sStartMS) / 1000, 1) & " s" & return into tHead
-   if item 1 of sNow is "example" then put "# a raylib window reads its own keys: they are not in this log" & return after tHead
+   if item 1 of sNow is "example" then put "# a raylib window reads its own keys: they are not in this log (F11 / F12 are asked of raylib)" & return after tHead
    put "# recordings: " & sRecN & " (each: NN_name_NN.txt + .gif)" & return after tHead
    put "# ms" & tab & "what (key down/up = the rawKey code, click/release = button at x,y in the window)" & return after tHead
    put sRunDir & "/" & format("%02d", sAt) & "_" & item 2 of sNow & ".txt" into tFile
@@ -773,6 +793,7 @@ command SQ.KeysOn
    insert the script of stack "RunnerKeys" into front
    put true into sKeysIn
    SQ.LoadKeys
+   SQ.ExKeysLoad
 end SQ.KeysOn
 
 function SQ.KeysIn
@@ -860,13 +881,10 @@ end SQ.KeysApp
 -------------------------------------------------------------------- recording (F11 / F12)
 -- F11: off -> on (a new recording) -> paused -> on ...
 command SQ.RecToggle
+   local tEx, tOK, tErr
    if sRunning is not true or sNow is empty then exit SQ.RecToggle
    set the itemDel to tab
-   if item 1 of sNow is "example" then
-      set the itemDel to ","
-      SQ.Bar "A raylib example draws in its own window: it cannot be recorded from here yet (Escape: next)."
-      exit SQ.RecToggle
-   end if
+   put (item 1 of sNow is "example") into tEx
    set the itemDel to ","
    switch sRec
       case "on"
@@ -879,19 +897,45 @@ command SQ.RecToggle
          put "on" into sRec
          put the milliseconds into sRecSince
          SQ.Note "recording " & sRecN & " on again"
-         SQ.Grab
+         if tEx then
+            put the milliseconds - kGrabMS into sExLastMS
+         else
+            SQ.Grab
+         end if
          break
       default
+         if tEx then
+            -- the bridge makes this GIF (msf_gif): it refuses with no raylib window or when the example
+            -- records a GIF of its own (core_screen_recording, Ctrl+R)
+            put false into tOK
+            try
+               put xt3d_GifBegin() into tOK
+            catch tErr
+               put false into tOK
+            end try
+            if tOK is not true then
+               SQ.Note "a recording could not start: the bridge's GIF maker said no (no raylib window, or the example records one itself)"
+               SQ.Bar "This raylib example cannot be recorded now (no window, or it is recording a GIF itself)."
+               exit SQ.RecToggle
+            end if
+            put true into sExGif
+            put the milliseconds - kGrabMS into sExLastMS
+         end if
          add 1 to sRecN
          put empty into sRecLog
          put 0 into sRecFrames
          put 0 into sRecOnMS
          put the milliseconds into sRecSince
-         put SQ.RecBase() & "_frames" into sRecDir
-         if there is not a folder sRecDir then create folder sRecDir
          put "on" into sRec
-         SQ.Note "recording " & sRecN & " on"
-         SQ.Grab
+         if tEx then
+            put empty into sRecDir
+            SQ.Note "recording " & sRecN & " on (raylib window: the bridge makes the GIF)"
+         else
+            put SQ.RecBase() & "_frames" into sRecDir
+            if there is not a folder sRecDir then create folder sRecDir
+            SQ.Note "recording " & sRecN & " on"
+            SQ.Grab
+         end if
    end switch
    SQ.RecBar
 end SQ.RecToggle
@@ -912,7 +956,11 @@ command SQ.RecEnd pWhy
    set the itemDel to ","
    put textEncode(tHead & sRecLog, "UTF-8") into URL ("binfile:" & SQ.RecBase() & ".txt")
    put empty into sRecLog
-   if sRecFrames > 0 then SQ.MakeGif
+   if sExGif is true then
+      SQ.ExGifEnd
+   else if sRecFrames > 0 then
+      SQ.MakeGif
+   end if
    SQ.RecBar
 end SQ.RecEnd
 
@@ -1009,3 +1057,175 @@ command SQ.MakeGif
       SQ.Note "GIF could not start: " & line 1 of tErr
    end try
 end SQ.MakeGif
+
+-------------------------------------------------------------------- raylib examples (tube k1-03)
+-- the raylib key numbers of record and end_recording, from the same keybinds (F11 = 300, F12 = 301);
+-- Escape stays raylib's own: it closes the example window, and the runner goes on to the next item
+command SQ.ExKeysLoad
+   local tAct, tKeys, tOne, tPart, tMods, tName, tCode, tErr
+   put empty into sExKeys
+   repeat for each item tAct in "record,end_recording"
+      put empty into tKeys
+      if sKeysApp is not empty then
+         try
+            put Keys.KeysOf(tAct, sKeysApp) into tKeys
+         catch tErr
+            put empty into tKeys
+         end try
+      end if
+      if tKeys is empty then
+         if tAct is "record" then put "F11" into tKeys
+         else put "F12" into tKeys
+      end if
+      replace "|" with return in tKeys
+      repeat for each line tOne in tKeys
+         put empty into tMods
+         put empty into tName
+         replace "+" with return in tOne
+         repeat for each line tPart in tOne
+            put word 1 to -1 of tPart into tPart
+            if tPart is "Ctrl" or tPart is "Control" then
+               put "C" after tMods
+            else if tPart is "Alt" or tPart is "Option" then
+               put "A" after tMods
+            else if tPart is "Shift" then
+               put "S" after tMods
+            else
+               put tPart into tName
+            end if
+         end repeat
+         put empty into tCode
+         try
+            put Keys.Raylib(tName) into tCode
+         catch tErr
+            put empty into tCode
+         end try
+         if tCode is empty and tName is "F11" then put 300 into tCode
+         if tCode is empty and tName is "F12" then put 301 into tCode
+         if tCode is a number then put tAct & tab & tCode & tab & tMods & return after sExKeys
+      end repeat
+   end repeat
+   delete the last char of sExKeys
+end SQ.ExKeysLoad
+
+function SQ.ExKeys
+   return sExKeys
+end SQ.ExKeys
+
+-- the runner's action pressed in the raylib window this frame (raylib's IsKeyPressed: once a press).
+-- Only the modifiers a key names must be held; others are ignored (as in the games: Shift+F11 still records)
+function SQ.ExKeyNow
+   local tLine, tAct, tErr
+   set the itemDel to tab
+   repeat for each line tLine in sExKeys
+      try
+         if xt3d_IsKeyPressed(item 2 of tLine) is true and SQ.ExModsHeld(item 3 of tLine) then
+            put item 1 of tLine into tAct
+         end if
+      catch tErr
+      end try
+      if tAct is not empty then exit repeat
+   end repeat
+   set the itemDel to ","
+   return tAct
+end SQ.ExKeyNow
+
+function SQ.ExModsHeld pMods
+   if pMods contains "C" and not (xt3d_IsKeyDown(341) is true or xt3d_IsKeyDown(345) is true) then return false
+   if pMods contains "A" and not (xt3d_IsKeyDown(342) is true or xt3d_IsKeyDown(346) is true) then return false
+   if pMods contains "S" and not (xt3d_IsKeyDown(340) is true or xt3d_IsKeyDown(344) is true) then return false
+   return true
+end SQ.ExModsHeld
+
+-- from the front script, every frame of an example, after it drew and before EndDrawing (the only time
+-- the screen can be read: after EndDrawing the buffer is swapped)
+command SQ.ExFrame
+   local tAct, tMS, tErr
+   if sRunning is not true or sNow is empty then exit SQ.ExFrame
+   set the itemDel to tab
+   if item 1 of sNow is not "example" then
+      set the itemDel to ","
+      exit SQ.ExFrame
+   end if
+   set the itemDel to ","
+   put SQ.ExKeyNow() into tAct
+   if tAct is "record" then
+      SQ.RecToggle
+   else if tAct is "end_recording" then
+      SQ.RecEnd
+   end if
+   if sRec is "on" and sExGif is true then
+      put the milliseconds into tMS
+      if tMS - sExLastMS >= kGrabMS then
+         try
+            -- shown for the time since the last picture (centiseconds): the GIF plays at the real speed
+            if xt3d_GifFrame(max(1, round((tMS - sExLastMS) / 10))) is true then add 1 to sRecFrames
+         catch tErr
+         end try
+         put tMS into sExLastMS
+      end if
+   end if
+   SQ.ExMark
+end SQ.ExFrame
+
+-- REC / PAUSED in the raylib window's top right corner, drawn after the picture: never in the GIF
+command SQ.ExMark
+   local tX, tText, tErr
+   if sRec is "on" then
+      put "REC " & format("%02d", sRecN) into tText
+   else if sRec is "paused" then
+      put "PAUSED " & format("%02d", sRecN) into tText
+   else
+      exit SQ.ExMark
+   end if
+   try
+      put xt3d_GetScreenWidth() - 130 into tX
+      xt3d_DrawRectangle tX - 8, 6, 128, 28, 0,0,0,160
+      if sRec is "on" then xt3d_DrawCircle tX + 6, 20, 7, 230,41,55,255
+      xt3d_DrawText tText, tX + 18, 11, 20, 255,255,255,255
+   catch tErr
+   end try
+end SQ.ExMark
+
+-- F12, Escape or the example closing: the bridge writes the GIF (NN_<name>_NN.gif) and forgets it
+command SQ.ExGifEnd
+   local tGif, tBytes, tErr
+   put false into sExGif
+   put SQ.RecBase() & ".gif" into tGif
+   if the platform is "Win32" then replace "/" with "\" in tGif
+   if sRecFrames <= 0 then put empty into tGif           -- nothing taken: thrown away
+   try
+      put xt3d_GifEnd(tGif) into tBytes
+   catch tErr
+      put "error: " & line 1 of tErr into tBytes
+   end try
+   if tGif is empty then
+      SQ.Note "no pictures were taken: no GIF"
+   else if tBytes is a number and tBytes > 0 then
+      SQ.Note "GIF written by the bridge: " & SQ.LastPart(SQ.RecBase()) & ".gif, " & sRecFrames & " pictures, " & tBytes & " bytes"
+   else
+      SQ.Note "the bridge could not write the GIF (" & tBytes & "): " & tGif
+   end if
+end SQ.ExGifEnd
+
+-- raylib's own F12 screenshots (screenshot000.png ...) of this example, in the run's folder: give them the
+-- item's name, so the next example's screenshots never mix with them
+command SQ.ExShots
+   local tFiles, tF, tNew, tErr
+   set the itemDel to tab
+   put sRunDir & "/" & format("%02d", sAt) & "_" & item 2 of sNow & "_" into tNew
+   set the itemDel to ","
+   try
+      put files(sRunDir) into tFiles
+   catch tErr
+      exit SQ.ExShots
+   end try
+   filter tFiles with "screenshot*.png"
+   repeat for each line tF in tFiles
+      try
+         rename file (sRunDir & "/" & tF) to (tNew & tF)
+         SQ.Note "raylib's own F12 screenshot kept: " & SQ.LastPart(tNew & tF)
+      catch tErr
+      end try
+   end repeat
+end SQ.ExShots
