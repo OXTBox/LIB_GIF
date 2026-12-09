@@ -36,7 +36,8 @@ script "SequentialRunner"
 ## frame to the bridge's GIF maker (xt3d_GifBegin / GifFrame / GifEnd, msf_gif in C, round 12): the GIF is
 ## written by the bridge, no frames folder, no ffmpeg. A red REC mark is drawn after the picture (never in
 ## the GIF). While an example runs, the run's folder is the current folder, so raylib's own F12 screenshot
-## (on in our raylib build) lands there too: it is renamed NN_<name>_screenshotNNN.png. Keys typed in a raylib
+## (on in our raylib build) should land there too (raylib saves into the folder current when its window
+## opened; TO CONFIRM in a real run): it is renamed NN_<name>_screenshotNNN.png. Keys typed in a raylib
 ## window are still not in the input logs.
 ######################################################################################
 
@@ -52,6 +53,9 @@ constant kKeybindsLib = "LIB_INPUT/livecode/lib_user_keybinds.livecodescript"
 constant kKeybindsFile = "LIB_GIF/livecode/SequentialRunner_keybinds.txt"
 constant kGrabMS = 100          -- 10 pictures a second while recording
 constant kGrabW = 480           -- picture width (height keeps the window's shape)
+-- examples with no EndDrawing (rlgl calls + SwapScreenBuffer): the REC mark would wait in raylib's batch and
+-- land in the next frame's picture, so they get no mark (recording works the same)
+constant kExNoMark = "rlgl_standalone"
 
 local sAll         -- every item: kind TAB name TAB path (projects-relative), one a line
 local sShown       -- the lines of sAll that pass the filter, in the left list's order
@@ -83,6 +87,7 @@ local sExKeys      -- an example's keys: action TAB raylib key number TAB modifi
 local sExGif       -- true while the bridge's GIF maker holds a recording of an example
 local sExLastMS    -- when the bridge took the last picture
 local sExFolderWas -- the current folder before an example started (put back after it)
+local sExMissed    -- pictures the bridge skipped in this recording (the window changed size)
 
 -------------------------------------------------------------------- open / close
 -- (only this stack's own messages reach this script: the items open as stacks of their own)
@@ -919,6 +924,7 @@ command SQ.RecToggle
                exit SQ.RecToggle
             end if
             put true into sExGif
+            put 0 into sExMissed
             put the milliseconds - kGrabMS into sExLastMS
          end if
          add 1 to sRecN
@@ -1159,7 +1165,12 @@ command SQ.ExFrame
       if tMS - sExLastMS >= kGrabMS then
          try
             -- shown for the time since the last picture (centiseconds): the GIF plays at the real speed
-            if xt3d_GifFrame(max(1, round((tMS - sExLastMS) / 10))) is true then add 1 to sRecFrames
+            if xt3d_GifFrame(max(1, round((tMS - sExLastMS) / 10))) is true then
+               add 1 to sRecFrames
+            else
+               add 1 to sExMissed
+               if sExMissed is 1 then SQ.Note "recording " & sRecN & ": the bridge skipped a picture (the window changed size since F11?); more may follow"
+            end if
          catch tErr
          end try
          put tMS into sExLastMS
@@ -1178,6 +1189,12 @@ command SQ.ExMark
    else
       exit SQ.ExMark
    end if
+   set the itemDel to tab
+   if item 2 of sNow is among the items of kExNoMark then
+      set the itemDel to ","
+      exit SQ.ExMark
+   end if
+   set the itemDel to ","
    try
       put xt3d_GetScreenWidth() - 130 into tX
       xt3d_DrawRectangle tX - 8, 6, 128, 28, 0,0,0,160
@@ -1206,6 +1223,7 @@ command SQ.ExGifEnd
    else
       SQ.Note "the bridge could not write the GIF (" & tBytes & "): " & tGif
    end if
+   if sExMissed > 0 then SQ.Note "recording " & sRecN & ": " & sExMissed & " pictures skipped by the bridge"
 end SQ.ExGifEnd
 
 -- raylib's own F12 screenshots (screenshot000.png ...) of this example, in the run's folder: give them the
