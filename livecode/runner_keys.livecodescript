@@ -6,7 +6,29 @@ script "RunnerKeys"
 ##   reach the game, so no pause); everything else goes into the recording's input log (only while a
 ##   recording is on) and is passed on unchanged.
 ## The runner puts it in front when a run starts and takes it out when it ends.
+## raylib examples (tube k1-03): their window reads its own keys, so none of the above reaches us there.
+## Instead it steps into every example's xtExDraw: the example draws first, then the runner (SQ.ExFrame)
+## asks raylib for F11 / F12 and hands the frame to the bridge's GIF maker, before the example's EndDrawing.
 ######################################################################################
+
+local sExInside    -- true while the example's own xtExDraw runs (its call comes back through here)
+
+on xtExDraw
+   local tErr
+   if sExInside is true or not SK.Live() then pass xtExDraw
+   put true into sExInside
+   try
+      dispatch "xtExDraw" to the target
+   catch tErr
+      put false into sExInside
+      throw tErr
+   end try
+   put false into sExInside
+   try
+      send "SQ.ExFrame" to stack "SequentialRunner"
+   catch tErr
+   end try
+end xtExDraw
 
 function SK.Live
    local tLive, tErr

@@ -1,0 +1,107 @@
+-- Sequential Runner, raylib examples (tube k1-03): F11 / F12 asked of raylib, the GIF made by the bridge.
+-- Run: python3 -I ~/projects/OXT-BEYOND/tests/oxt_headless.py --engine both ~/projects/LIB_GIF/tests/t_runner_raylib.txt
+-- A real example script (core_basic_window) runs against a pretend bridge (fake_xt3d.livecodescript): no raylib,
+-- no window. Works in its own folder OXT-BEYOND/tests/_work_sqx, made fresh each run.
+global gWin, gClose, gPressed, gDown, gGifOn, gGifCs, gInDraw, gOutside, gDrawn, gFrames
+local tW, tF, tText, tLine, tRun, tWas, tN, tErr
+put "/home/igame3d/projects/OXT-BEYOND/tests/_work_sqx" into tW
+get shell("rm -rf '" & tW & "'")
+repeat for each item tF in ",LIB_GIF,LIB_GIF/livecode,LIB_GIF/RUNNER_LOGS,LIB_DEV,LIB_GAMES,xt3D_Raylib_Livecode_Bridge,xt3D_Raylib_Livecode_Bridge/examples_xt,xt3D_Raylib_Livecode_Bridge/examples_xt/core,LIB_INPUT,LIB_INPUT/livecode,LIB_INPUT/Input,LIB_INPUT/Input/Default,Data,Data/Keybinds"
+   create folder (tW & "/" & tF)
+end repeat
+repeat for each item tF in "LIB_INPUT/livecode/lib_user_keybinds.livecodescript,LIB_INPUT/Input/Default/keybind_keys.txt,LIB_GIF/livecode/SequentialRunner_keybinds.txt,LIB_GIF/livecode/runner_keys.livecodescript,xt3D_Raylib_Livecode_Bridge/examples_xt/core/core_basic_window.livecodescript"
+   put url ("binfile:/home/igame3d/projects/" & tF) into url ("binfile:" & tW & "/" & tF)
+end repeat
+start using stack "/home/igame3d/projects/LIB_GIF/tests/fake_xt3d.livecodescript"
+if "LIB_USER_KEYBINDS" is among the lines of the stacksInUse then stop using stack "LIB_USER_KEYBINDS"
+start using stack (tW & "/LIB_INPUT/livecode/lib_user_keybinds.livecodescript")
+Keys.UseFolder (tW & "/Data/Keybinds")
+create stack "SequentialRunner"
+set the defaultStack to "SequentialRunner"
+set the script of stack "SequentialRunner" to textDecode(url ("binfile:/home/igame3d/projects/LIB_GIF/livecode/SequentialRunner.livecodescript"), "UTF-8")
+put ck("runner compiles", the result, empty) & return after tLog
+save stack "SequentialRunner" as (tW & "/LIB_GIF/livecode/_tmp_sq.livecode")
+try
+   send "preOpenStack" to card 1 of stack "SequentialRunner"
+   send "menuPick" && quote & "Clear the list" & quote to stack "SequentialRunner"
+   send "SQ.Add" && quote & "example" & tab & "core_basic_window" & tab & "xt3D_Raylib_Livecode_Bridge/examples_xt/core/core_basic_window.livecodescript" & quote to stack "SequentialRunner"
+   put the defaultFolder into tWas
+   put false into gGifOn
+   put 0 into gOutside
+   send "SQ.Start" to stack "SequentialRunner"
+   wait 150 milliseconds with messages
+   put folders(tW & "/LIB_GIF/RUNNER_LOGS") into tText
+   filter tText without ".."
+   put tW & "/LIB_GIF/RUNNER_LOGS/" & line 1 of tText into tRun
+   put ck("the example runs (its window is up, frames go)", gWin & "," & (gFrames > 3), "true,true") & return after tLog
+   put ck("the front script is in", value("SQ.KeysIn()", stack "SequentialRunner"), true) & return after tLog
+   put ck("the raylib keys come from the keybinds", value("SQ.ExKeys()", stack "SequentialRunner"), "record" & tab & "300" & tab & return & "end_recording" & tab & "301" & tab) & return after tLog
+   put ck("the run's folder is current while the example runs", the defaultFolder, tRun) & return after tLog
+   -- the bridge says no (the example records a GIF itself): nothing starts
+   put true into gGifOn
+   put "300" into gPressed
+   wait 80 milliseconds with messages
+   put ck("GIF maker busy: no recording", value("SQ.RecState()", stack "SequentialRunner"), "off,0,") & return after tLog
+   put false into gGifOn
+   -- F11 in the raylib window
+   put empty into gDrawn
+   put "300" into gPressed
+   wait 450 milliseconds with messages
+   put value("SQ.RecState()", stack "SequentialRunner") into tLine
+   put ck("F11: recording 1 on", item 1 to 2 of tLine, "on,1") & return after tLog
+   put ck("F11: the bridge takes pictures (about 10 a second)", item 3 of tLine >= 3 and item 3 of tLine <= 6, true) & return after tLog
+   put ck("every picture is taken before EndDrawing", gOutside, 0) & return after tLog
+   put ck("the first picture is shown 10 centiseconds", item 1 of gGifCs, 10) & return after tLog
+   put ck("REC 01 is drawn in the raylib window", gDrawn contains "REC 01|", true) & return after tLog
+   -- F11 again: paused
+   put empty into gDrawn
+   put "300" into gPressed
+   wait 60 milliseconds with messages
+   put item 3 of value("SQ.RecState()", stack "SequentialRunner") into tN
+   wait 250 milliseconds with messages
+   put value("SQ.RecState()", stack "SequentialRunner") into tLine
+   put ck("F11 again: paused, no pictures", item 1 of tLine & "," & item 3 of tLine, "paused," & tN) & return after tLog
+   put ck("PAUSED 01 is drawn", gDrawn contains "PAUSED 01|", true) & return after tLog
+   put "300" into gPressed
+   wait 250 milliseconds with messages
+   put value("SQ.RecState()", stack "SequentialRunner") into tLine
+   put ck("F11 a third time: on again, more pictures", item 1 to 2 of tLine & "," & (item 3 of tLine > tN), "on,1,true") & return after tLog
+   -- F12: the GIF is written by the bridge, the example goes on
+   put "301" into gPressed
+   wait 80 milliseconds with messages
+   put ck("F12: the recording ends, the example goes on", item 1 of value("SQ.RecState()", stack "SequentialRunner") & "," & gWin & "," & value("SQ.Running()", stack "SequentialRunner"), "off,true,true") & return after tLog
+   put url ("binfile:" & tRun & "/01_core_basic_window_01.gif") into tText
+   put ck("01_core_basic_window_01.gif written", tText begins with "GIF89a", true) & return after tLog
+   put ck("no frames folder, no ffmpeg", there is a folder (tRun & "/01_core_basic_window_01_frames"), false) & return after tLog
+   put ck("the recording's own log", line 1 of url ("file:" & tRun & "/01_core_basic_window_01.txt"), "# example: core_basic_window, recording 1") & return after tLog
+   -- raylib's own F12 screenshot lands in the current folder (= the run's folder)
+   put "png" into url ("binfile:" & the defaultFolder & "/screenshot000.png")
+   -- Shift held (not named by the key): F11 still records
+   put "340" into gDown
+   put "300" into gPressed
+   wait 200 milliseconds with messages
+   put empty into gDown
+   put ck("Shift+F11: recording 2", item 1 to 2 of value("SQ.RecState()", stack "SequentialRunner"), "on,2") & return after tLog
+   -- Escape is raylib's own: the window closes, the recording ends, the run ends (last item)
+   put true into gClose
+   wait 700 milliseconds with messages
+   put ck("Escape: the run ended, the window closed", value("SQ.Running()", stack "SequentialRunner") & "," & gWin, "false,false") & return after tLog
+   put ck("recording 2 written when the window closed", url ("binfile:" & tRun & "/01_core_basic_window_02.gif") begins with "GIF89a", true) & return after tLog
+   put ck("the bridge holds no recording", gGifOn, false) & return after tLog
+   put ck("the screenshot got the item's name", there is a file (tRun & "/01_core_basic_window_screenshot000.png") & "," & there is a file (tRun & "/screenshot000.png"), "true,false") & return after tLog
+   put ck("the current folder is back", the defaultFolder, tWas) & return after tLog
+   put ck("the front script is out", value("SQ.KeysIn()", stack "SequentialRunner") or the frontScripts contains "runner_keys", false) & return after tLog
+   put url ("file:" & tRun & "/01_core_basic_window.txt") into tText
+   put ck("item log: 2 recordings", tText contains "# recordings: 2", true) & return after tLog
+   put ck("item log: the refusal", tText contains "a recording could not start", true) & return after tLog
+   put ck("item log: the bridge wrote the GIF", tText contains "GIF written by the bridge: 01_core_basic_window_01.gif", true) & return after tLog
+   put ck("item log: the screenshot kept", tText contains "screenshot kept: 01_core_basic_window_screenshot000.png", true) & return after tLog
+   put ck("item log: recording 2 ended by the window closing", tText contains "recording 2 ended (the item closed)", true) & return after tLog
+catch tErr
+   put "FAIL script error " & line 1 to 3 of tErr & return after tLog
+end try
+send "SQ.StopAll" to stack "SequentialRunner"
+if there is a stack "core_basic_window" then delete stack "core_basic_window"
+delete stack "SequentialRunner"
+stop using stack "FakeXt3d"
+return tLog
