@@ -1,0 +1,15 @@
+# Tube f1-06 step 4: three games with the xt3d neon glow pass off, to set side by side with neon_try_on.txt.
+output: NEON_TRY_OFF
+title: Neon glow off (xt3d, 3 games)
+examples: none
+games: VectorToss, MeadowMarsh, DotMazeLean
+seconds: 10
+fps: 15
+width: 480
+game_play: survey
+neon: off             # on: the bench's glow shader pass (LIB_SHADERS neon_reveal.fs); off: as before it existed
+load_cap: 1800
+seed: 1
+jobs: 2
+timeout: 900
+renderer: gpu

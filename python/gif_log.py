@@ -68,7 +68,7 @@ S = {}                       # the settings of this run (read_settings)
 DEFAULTS = {'title': 'GIF Log', 'examples': 'none', 'games': 'none', 'seconds': '15', 'fps': '15', 'width': '480',
             'jobs': '2', 'timeout': '900', 'renderer': 'gpu', 'example_play': 'play', 'game_play': 'survey',
             'load_cap': '1800', 'seed': '1', 'output': 'GIF_LOG', 'tools': 'none', 'categories': 'all',
-            'styles': 'all'}
+            'styles': 'all', 'neon': 'off'}
 NUMBERS = {'seconds': float, 'fps': int, 'width': int, 'jobs': int, 'timeout': int, 'load_cap': int, 'seed': int}
 
 
@@ -97,7 +97,8 @@ def read_settings(path):
             raise SystemExit('%s line %d: unknown key %r (keys: %s, answers <Game>)' % (path, n, k, ', '.join(DEFAULTS)))
     for k, f in NUMBERS.items():
         d[k] = f(d[k])
-    for k, ok in (('renderer', ('gpu', 'cpu')), ('example_play', ('play', 'still')), ('game_play', ('survey', 'still'))):
+    for k, ok in (('renderer', ('gpu', 'cpu')), ('example_play', ('play', 'still')), ('game_play', ('survey', 'still')),
+                  ('neon', ('on', 'off'))):
         if d[k] not in ok:
             raise SystemExit('%s: %s must be one of %s' % (path, k, ', '.join(ok)))
     return d
@@ -703,12 +704,14 @@ def one_game(name, seconds, fps, width, recipe=None):
     rt.harvest.main.filename = HOST
     rt.G['gxbviewrect'] = '0,0,%d,%d' % (w, h)
     rt.G['gnomouse'] = 'true'
+    # neon: the xt3d bench's glow pass (tube f1-06, a shader): off pins the picture as before it existed
+    rt.G['gneonoff'] = 'false' if S['neon'] == 'on' else 'true'
     rt.start_programs = False
     v = View(rt, hidden=True)
     rt.open()
     card = rt.default_stack.children[0]
     r = {'kind': 'tool' if recipe else 'game', 'name': name, 'category': 'tools' if recipe else 'games',
-         'renderer': renderer()}
+         'renderer': renderer() + (' + xt3d neon shader' if S['neon'] == 'on' else '')}
     mouse = (w // 2, h // 2)
     if recipe and recipe['seconds']:
         seconds = recipe['seconds']
