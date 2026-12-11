@@ -69,7 +69,7 @@ S = {}                       # the settings of this run (read_settings)
 DEFAULTS = {'title': 'GIF Log', 'examples': 'none', 'games': 'none', 'seconds': '15', 'fps': '15', 'width': '480',
             'jobs': '2', 'timeout': '900', 'renderer': 'gpu', 'example_play': 'play', 'game_play': 'survey',
             'load_cap': '1800', 'seed': '1', 'output': 'GIF_LOG', 'tools': 'none', 'categories': 'all',
-            'styles': 'all', 'neon': 'off'}
+            'styles': 'all', 'neon': 'off', 'runs': 'none'}
 NUMBERS = {'seconds': float, 'fps': int, 'width': int, 'jobs': int, 'timeout': int, 'load_cap': int, 'seed': int}
 
 
@@ -98,10 +98,16 @@ def read_settings(path):
             raise SystemExit('%s line %d: unknown key %r (keys: %s, answers <Game>)' % (path, n, k, ', '.join(DEFAULTS)))
     for k, f in NUMBERS.items():
         d[k] = f(d[k])
-    for k, ok in (('renderer', ('gpu', 'cpu')), ('example_play', ('play', 'still')), ('game_play', ('survey', 'still')),
+    for k, ok in (('renderer', ('gpu', 'cpu')), ('example_play', ('play', 'still')), ('game_play', ('survey', 'still', 'replay')),
                   ('neon', ('on', 'off'))):
         if d[k] not in ok:
             raise SystemExit('%s: %s must be one of %s' % (path, k, ', '.join(ok)))
+    if d['runs'] != 'none':
+        d['runs'] = os.path.join(HERE, os.path.expanduser(d['runs']))
+        if not os.path.isdir(d['runs']):
+            raise SystemExit('%s: no Sequential Runner log %s' % (path, d['runs']))
+    elif d['game_play'] == 'replay':
+        raise SystemExit('%s: game_play replay needs runs: <a Sequential Runner log folder>' % path)
     return d
 
 
@@ -312,6 +318,49 @@ def survey_keys(i):
     if 180 <= i < 210:
         k.append(65363)
     return k
+
+
+def replay(name):
+    """the owner's own play of a game, from a Sequential Runner log (runs:): (frames, [(from, to, key code)]) of the
+    first recording that has a GIF; frames count from the recording's start, 60 a second. A held key repeats: an arrow
+    logs "down, up" a few ms apart each time (that up is not real), a letter only downs. So a key is held from its
+    first down to its first real up; one whose up was lost is held while its repeats last."""
+    for gif in sorted(glob.glob(os.path.join(S['runs'], '[0-9][0-9]_%s_[0-9][0-9].gif' % name))):
+        item, no = os.path.basename(gif)[:-4].rsplit('_', 1)
+        head = open(os.path.join(S['runs'], item + '.txt'), encoding='utf-8').read()
+        on = re.search(r'^(\d+)\t# recording %d on' % int(no), head, re.M)
+        if on:
+            break
+    else:
+        raise SystemExit('no recording of %s with a GIF in %s' % (name, S['runs']))
+    on = int(on[1])
+    off = re.search(r'^(\d+)\t# recording %d ended' % int(no), head, re.M)
+    text = open(gif[:-4] + '.txt', encoding='utf-8').read()
+    ev = [(int(m[1]) - on, m[2] == 'down', int(m[3])) for m in re.finditer(r'^(\d+)\tkey (down|up) (\d+)', text, re.M)]
+    end = int(off[1]) - on if off else max([e[0] for e in ev] + [0]) + 500
+    holds = []
+    for code in sorted({e[2] for e in ev}):
+        mine = [e for e in ev if e[2] == code]
+        since = last = None if mine[0][1] else 0         # held since; its last down (up first: held from the start)
+        for n, (at, down, _) in enumerate(mine):
+            if down:
+                if since is not None and at - last > 700:   # the up was lost: this is a new press
+                    holds.append((since, last + 100, code))
+                    since = None
+                if since is None:
+                    since = at
+                last = at
+            elif since is not None:
+                if at - last <= 6 and n + 1 < len(mine) and mine[n + 1][0] - at < 700:
+                    continue                             # a repeat's up: another down, or the real up, follows
+                holds.append((since, at, code))
+                since = None
+        if since is not None:
+            holds.append((since, min(end, last + 600), code))
+
+    def f(ms):
+        return round(ms * 60 / 1000)
+    return f(end), [(f(a), max(f(a) + 2, f(b)), c) for a, b, c in sorted(holds)]
 
 
 # ------------------------------------------------------------------ tools: a recipe each (recipes/<Name>.txt)
@@ -729,6 +778,11 @@ def one_game(name, seconds, fps, width, recipe=None):
     mouse = (w // 2, h // 2)
     if recipe and recipe['seconds']:
         seconds = recipe['seconds']
+    played = None
+    if S['game_play'] == 'replay' and not recipe:
+        frames, played = replay(name)
+        seconds = frames / 60.0
+        r['replay'] = 'your keys, %d presses' % len(played)
     every = max(1, round(60 / fps))
     gif = Gif(os.path.join(OUT, 'tools' if recipe else 'games', name + '.gif'), round(60 / every), width)
     try:
@@ -763,6 +817,8 @@ def one_game(name, seconds, fps, width, recipe=None):
                     mouse = recipe['moves'].get(rec, mouse)
                 else:
                     now = survey_keys(rec) if S['game_play'] == 'survey' else []
+                    if played is not None:
+                        now = sorted({c for a, b, c in played if a <= rec < b})
             for c in now:
                 if c not in held:
                     rt.raw_key(c)
@@ -825,6 +881,13 @@ def one_game(name, seconds, fps, width, recipe=None):
         if recipe and recipe.get('check'):
             try:
                 r['check'] = check_eval(rt, recipe['check'])
+            except Exception as e:                        # noqa: BLE001
+                r['check'] = 'check failed: %s' % e
+        if S['runs'] != 'none' and not recipe:            # how far the play got: the game's own <Prefix>.State()
+            try:
+                m = re.search(r'(?im)^function (\w+\.State)\s*$', open(os.path.join(
+                    GAMES, 'Vibecode3D_Play_%s.livecodescript' % name), encoding='utf-8', errors='replace').read())
+                r['check'] = check_eval(rt, m[1] + '()') if m else ''
             except Exception as e:                        # noqa: BLE001
                 r['check'] = 'check failed: %s' % e
         size = gif.close()
@@ -1003,6 +1066,8 @@ def card_html(d, E, prefix):
     kb = gif_size(d) / 1024
     st += ' &middot; <span class="%s">%s</span>' % ('big' if kb > 5 * 1024 else '',
                                                     '%.1f MB' % (kb / 1024) if kb >= 1024 else '%.0f KB' % kb)
+    if d.get('replay'):
+        st += ' &middot; %s' % E(d['replay'])
     if d.get('errors'):
         st += ' &middot; <span class="bad" title="%s">%d script errors</span>' % (E(d.get('first_error', '')), d['errors'])
     if d.get('check'):
