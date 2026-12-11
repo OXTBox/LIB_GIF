@@ -962,7 +962,7 @@ def page_groups(rows):
             tools.append(d)
         else:
             games.append(d)
-            for t in tags.get(d['name'], ['untagged']):
+            for t in tags.get(d['name'].split('_take')[0], ['untagged']):
                 styles.setdefault(t, []).append(d)
     out = [('raylib examples (xt3d), by category', c, cats[c]) for c in sorted(cats)]
     out += [('games, by style', t, styles[t]) for t in sorted(styles, key=lambda t: (t in ('untagged', 'tests'), t.lower()))]
@@ -996,7 +996,10 @@ def card_html(d, E, prefix):
         st += ' &middot; plays after %.1f s of game time' % (d.get('load_frames', 0) / 60.0)
         if d.get('never_seemed_to_play'):
             st += ' <span class="bad">(never seemed to play)</span>'
-    st += ' &middot; <span class="%s">%.1f ms a frame</span>' % ('slow' if slow else '', d.get('ms_median', 0))
+    if d.get('by_hand'):                                  # a recording of the owner's (hand_gallery.py)
+        st = 'by hand &middot; %s' % E(d['by_hand'])
+    else:
+        st += ' &middot; <span class="%s">%.1f ms a frame</span>' % ('slow' if slow else '', d.get('ms_median', 0))
     kb = gif_size(d) / 1024
     st += ' &middot; <span class="%s">%s</span>' % ('big' if kb > 5 * 1024 else '',
                                                     '%.1f MB' % (kb / 1024) if kb >= 1024 else '%.0f KB' % kb)
