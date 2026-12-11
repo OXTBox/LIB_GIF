@@ -160,11 +160,15 @@ def trim(b, k):
 # ---------------------------------------------------------------- the runner's log
 def takes(src):
     """[(name, gif, ms from the recording's start to the first key or click, or None)]"""
-    out, seen = [], set()
+    out, seen, right = [], set(), {}
+    for line in open(os.path.join(GL.HERE, 'tags', 'hand_names.txt'), encoding='utf-8'):
+        if '\t' in line and not line.startswith('#'):    # recordings of another game than their name says
+            k, v = line.strip().split('\t')
+            right[k] = v
     for gif in sorted(glob.glob(os.path.join(src, '[0-9][0-9]_*_[0-9][0-9].gif'))):
         base = os.path.basename(gif)[:-4]
         item, no = base.rsplit('_', 1)
-        name = item[3:]
+        name = right.get('%s/%s' % (os.path.basename(src), os.path.basename(gif)), item[3:])
         show = name if name not in seen else '%s_take%s' % (name, no)
         seen.add(name)
         text = open(os.path.join(src, item + '.txt'), encoding='utf-8').read()
