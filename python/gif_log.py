@@ -320,19 +320,35 @@ def survey_keys(i):
     return k
 
 
+def run_gifs():
+    """game -> the runner log's GIFs of it, in order; tags/hand_names.txt names the ones of another game"""
+    right, out = {}, {}
+    names = os.path.join(HERE, 'tags', 'hand_names.txt')
+    if os.path.isfile(names):
+        for line in open(names, encoding='utf-8'):
+            if '\t' in line and not line.startswith('#'):
+                k, v = line.strip().split('\t')
+                right[k] = v
+    for gif in sorted(glob.glob(os.path.join(S['runs'], '[0-9][0-9]_*_[0-9][0-9].gif'))):
+        b = os.path.basename(gif)
+        game = right.get('%s/%s' % (os.path.basename(S['runs'].rstrip('/')), b), b[3:-7])
+        out.setdefault(game, []).append(gif)
+    return out
+
+
 def replay(name):
     """the owner's own play of a game, from a Sequential Runner log (runs:): (frames, [(from, to, key code)]) of the
     first recording that has a GIF; frames count from the recording's start, 60 a second. A held key repeats: an arrow
     logs "down, up" a few ms apart each time (that up is not real), a letter only downs. So a key is held from its
     first down to its first real up; one whose up was lost is held while its repeats last."""
-    for gif in sorted(glob.glob(os.path.join(S['runs'], '[0-9][0-9]_%s_[0-9][0-9].gif' % name))):
+    for gif in run_gifs().get(name, []):
         item, no = os.path.basename(gif)[:-4].rsplit('_', 1)
         head = open(os.path.join(S['runs'], item + '.txt'), encoding='utf-8').read()
         on = re.search(r'^(\d+)\t# recording %d on' % int(no), head, re.M)
         if on:
             break
     else:
-        raise SystemExit('no recording of %s with a GIF in %s' % (name, S['runs']))
+        return None                                      # no recording of this game: the survey play instead
     on = int(on[1])
     off = re.search(r'^(\d+)\t# recording %d ended' % int(no), head, re.M)
     text = open(gif[:-4] + '.txt', encoding='utf-8').read()
@@ -780,9 +796,13 @@ def one_game(name, seconds, fps, width, recipe=None):
         seconds = recipe['seconds']
     played = None
     if S['game_play'] == 'replay' and not recipe:
-        frames, played = replay(name)
-        seconds = frames / 60.0
-        r['replay'] = 'your keys, %d presses' % len(played)
+        got = replay(name)
+        if got:
+            frames, played = got
+            seconds = frames / 60.0
+            r['replay'] = 'your keys, %d presses' % len(played)
+        else:
+            r['replay'] = 'no recording of yours: the usual play'
     every = max(1, round(60 / fps))
     gif = Gif(os.path.join(OUT, 'tools' if recipe else 'games', name + '.gif'), round(60 / every), width)
     try:
@@ -817,7 +837,7 @@ def one_game(name, seconds, fps, width, recipe=None):
                     mouse = recipe['moves'].get(rec, mouse)
                 else:
                     now = survey_keys(rec) if S['game_play'] == 'survey' else []
-                    if played is not None:
+                    if played:
                         now = sorted({c for a, b, c in played if a <= rec < b})
             for c in now:
                 if c not in held:
