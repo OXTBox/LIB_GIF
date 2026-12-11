@@ -60,6 +60,7 @@ LOGS = os.path.join(HERE, 'GIF_LOGS')
 BRIDGE = os.path.expanduser('~/projects/xt3D_Raylib_Livecode_Bridge')
 EXAMPLES = os.path.join(BRIDGE, 'examples_xt')
 GAMES = os.path.expanduser('~/projects/LIB_GAMES/Vibecode3D_Games')
+CONFIG_LIB = os.path.expanduser('~/projects/LIB_CONFIG/livecode/lib_config.livecodescript')
 OUT = None                   # the log folder of this run (set in main)
 S = {}                       # the settings of this run (read_settings)
 
@@ -496,6 +497,9 @@ def one_stack(name, fps, width, recipe):
     if real:
         rt.harvest.main.filename = real                   # the stack finds its own folder (board.txt, items.txt)
     rt.start_programs = False                             # shell() and launch start nothing
+    # the person's own saved settings (glow, volumes, window size) are not seen: see standard_settings
+    for f in glob.glob(os.path.join(rt.host.folders['documents'], 'My Games', 'Vibecode3D', 'Config', '*.txt')):
+        rt.host.gone.add(os.path.abspath(rt.host.write_path(f)))
     rt.host.folders['engine'] = recipe.get('engine') or (os.path.dirname(src) if folder != src else
                                                            os.path.dirname(str(real or '').replace('\\', '/')))
     clock = {'ms': B.START_MS}
@@ -681,6 +685,15 @@ def one_stack(name, fps, width, recipe):
     return r
 
 
+def standard_settings(rt, folder):
+    """every game is recorded with the standard settings (glow 100%, size 2, lines as drawn, the game's wipe), never
+    the person's own saved ones (Documents/My Games/Vibecode3D/Config): the same pictures on every machine (f1-07).
+    LIB_CONFIG, loaded before the bench asks for it, looks in an empty folder of the log instead."""
+    rt.run('start using stack "%s"\nConfig.UseFolder "%s"' % (CONFIG_LIB, folder))
+    if rt.eval('Config.Folder()') != folder:
+        raise RuntimeError('LIB_CONFIG did not load: the saved settings would be in the pictures')
+
+
 def one_game(name, seconds, fps, width, recipe=None):
     import random
     import bench_xt3d as B
@@ -709,6 +722,7 @@ def one_game(name, seconds, fps, width, recipe=None):
     rt.start_programs = False
     v = View(rt, hidden=True)
     rt.open()
+    standard_settings(rt, os.path.join(folder, 'config'))
     card = rt.default_stack.children[0]
     r = {'kind': 'tool' if recipe else 'game', 'name': name, 'category': 'tools' if recipe else 'games',
          'renderer': renderer() + (' + xt3d neon shader' if S['neon'] == 'on' else '')}
