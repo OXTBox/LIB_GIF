@@ -11,7 +11,9 @@ short GIF, with a page to look at them all.
 - `tags/game_styles.txt`  every game's styles (road, ball, ...): the pages by style; a draft for the owner to correct
 - `recipes/`              a recording recipe a tool (keys, clicks, a check of its state); TOOLS.txt = the list
 - `tests/same_twice.sh`   records the same settings twice and compares every GIF (7 of 7 the same, 2 Dec)
-- `GIF_LOGS/`             what it records: one folder a run, GIF_LOG_<MM_DD_YYYY>-NNNN (local only, never in git)
+- `GIF_LOGS/`             what it records: one folder a run, GIF_LOG_<MM_DD_YYYY>-NNNN (local only, never in git),
+                         except the owner's picks: **GIF_LOGS/GIF_HAND_12_11_2026-0002_TRIMMED, our games and tools played by
+                         hand (75 GIFs, 23 MB): open its README.md here, or index.html in a browser**
 
 Run it: `LIB_BAT/gif_log.bat check_small` (Windows) or `LIB_BAT/gif_log.sh check_small` (WSL); no name = the
 Giant GIF Gallery settings (all 227 raylib examples + 67 games, about half an hour). Needs ffmpeg.exe on the

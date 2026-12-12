@@ -1,0 +1,2 @@
+title: Played by hand: our games and tools in Vibecode3D, its default look (the warm-up cut off)
+output: GIF_HAND
