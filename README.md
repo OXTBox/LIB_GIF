@@ -7,7 +7,11 @@ short GIF, with a page to look at them all.
 - `PLAN_VISUAL_HISTORY.md` the plan: pages by kind, tools recorded, history across logs, hand-picks for online
 - `ABOUT.md`              every way we read, show and save GIFs, by engine, with where to find each
 - `python/gif_log.py`     the GIF Log maker (moved here from xtalk_py's tools/gif_gallery.py)
+- `python/hand_gallery.py` a gallery page from a Sequential Runner log (the owner's own recordings); `--trim` cuts
+                         the warm-up before the first key or click without compressing again
+- `tags/hand_names.txt`   recordings that show another game than their file name says
 - `settings/`             one settings file a gallery: which lists, seconds, frames a second, width, the play
+                         (`game_play: replay` + `runs:` = the owner's own key presses from a Sequential Runner log)
 - `tags/game_styles.txt`  every game's styles (road, ball, ...): the pages by style; a draft for the owner to correct
 - `recipes/`              a recording recipe a tool (keys, clicks, a check of its state); TOOLS.txt = the list
 - `tests/same_twice.sh`   records the same settings twice and compares every GIF (7 of 7 the same, 2 Dec)
