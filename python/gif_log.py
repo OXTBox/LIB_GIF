@@ -1162,7 +1162,11 @@ def page():
                            i, ' big' if gif_size(d) > 5 * MB else '', gif_size(d) / MB,
                            E(d['gif'].replace(os.sep, '/')), E(title_of(d)), E(page_of.get(d['name'], ''))))
     out_big.append('</table>')
-    out = [head % E(S['title']), '<h1>%s</h1>' % E(S['title']),
+    hand = all(d.get('by_hand') for d in rows.values())
+    intro = ('<p>%s: our games and tools in Vibecode3D, played and recorded by hand with the Sequential Runner (F11 '
+             'records, F12 stops), the warm-up at the start cut off where it says so. Game styles come from '
+             'LIB_GIF/tags/game_styles.txt.</p>' % E(log)) if hand else None
+    out = [head % E(S['title']), '<h1>%s</h1>' % E(S['title']), intro or
            '<p>%s: raylib examples, Vibecode3D games and our tools, played hidden in the Python engine (xtalk_py) and '
            'recorded. The GIFs play at game speed (60 frames a second of game time); on each page <b>ms a frame</b> is '
            'how long the Python engine really took: above 16.7 a shown window plays slower than the GIF (in '
@@ -1186,7 +1190,8 @@ def page():
     for d in rows.values():
         groups.setdefault(d.get('category', '?'), []).append(d)
     order = sorted(groups, key=lambda g: (g in ('games', 'tools'), g == 'tools', g))
-    timings_md(rows, order, groups)
+    if not hand:                                          # load times: a made log only
+        timings_md(rows, order, groups)
     print('page: %s (%d pages)' % (os.path.join(OUT, 'index.html'), len(pages)))
     if OUT.startswith('/home/'):
         print('  from Windows: \\\\wsl$\\Ubuntu' + os.path.join(OUT, 'index.html').replace('/', '\\'))

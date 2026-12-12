@@ -208,7 +208,7 @@ def build(src, out, title, cut):
         left = secs[-1] - secs[k]
         rows.append({'kind': kind, 'name': show, 'category': kind + 's', 'gif': path, 'gif_bytes': len(new),
                      'by_hand': '%.1f s, %.1f pictures a second' % (left, (len(fr) - k) / max(left, .01)),
-                     'source': gif})
+                     'source': os.path.basename(gif)})
     with open(os.path.join(out, 'timings.jsonl'), 'w') as f:
         f.writelines(json.dumps(r) + '\n' for r in rows)
     if cut:
@@ -216,10 +216,24 @@ def build(src, out, title, cut):
     GL.OUT = out
     GL.S.update(GL.read_settings(os.path.join(out, 'settings.txt')))
     GL.page()
+    readme(out, rows)
     g = [r for r in rows if r['kind'] == 'game']
     print('%d GIFs: %d of games (%.1f MB), %d of tools; %.1f MB -> %.1f MB, %d cut' % (
         len(rows), len(g), sum(r['gif_bytes'] for r in g) / 2**20, len(rows) - len(g), total0 / 2**20, total1 / 2**20, n_cut))
     print('games without a recording: ' + (', '.join(sorted(games - {n for _, n, _, _ in takes(src)})) or 'none'))
+
+
+def readme(out, rows):
+    """README.md: the gallery as GitHub shows a folder (the GIFs inline; index.html needs a browser)"""
+    L = ['# %s' % GL.S['title'], '', 'Recorded by hand with the Sequential Runner (LIB_GIF), %d GIFs. '
+         'The full page with groups by style: `index.html` (open it in a browser).' % len(rows), '']
+    for kind in ('game', 'tool'):
+        ds = sorted((r for r in rows if r['kind'] == kind), key=lambda r: r['name'].lower())
+        if ds:
+            L += ['## %ss' % kind, '']
+            L += ['**%s** (%s, %.0f KB)  \n![%s](%s)\n' % (r['name'], r['by_hand'], r['gif_bytes'] / 1024, r['name'],
+                                                         r['gif'].replace(os.sep, '/')) for r in ds]
+    open(os.path.join(out, 'README.md'), 'w', encoding='utf-8').write('\n'.join(L))
 
 
 def main(a):
