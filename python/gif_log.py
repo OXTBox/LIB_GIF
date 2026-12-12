@@ -800,7 +800,8 @@ def one_game(name, seconds, fps, width, recipe=None):
         if got:
             frames, played = got
             seconds = frames / 60.0
-            r['replay'] = 'your keys, %d presses' % len(played)
+            r['replay'] = ('your keys, %d presses' % len(played) if played else
+                           'no keys in your recording (mouse only?): the usual play')
         else:
             r['replay'] = 'no recording of yours: the usual play'
     every = max(1, round(60 / fps))
