@@ -399,14 +399,28 @@ command SQ.LoadOrder
 end SQ.LoadOrder
 
 -------------------------------------------------------------------- mouse and keys on the window
+-- a popup menu's text: white in OXT-Beyond, black in LiveCode (owner, 12 Dec 2026; its background is not ours).
+-- Asked just before every popup command, so a built app gets the colour of the engine it runs in.
+function SQ.MenuInk
+   local tErr
+   try
+      if the version contains "Beyond" then return "255,255,255"
+   catch tErr
+      -- the Python window has no "the version"
+   end try
+   return "0,0,0"
+end SQ.MenuInk
+
 on mouseUp pButton
    local tName
    put the short name of the target into tName
    if pButton is 3 and tName is "All" then
+      set the foregroundColor of button "AllMenu" of stack "SequentialRunner" to SQ.MenuInk()
       popup button "AllMenu" of stack "SequentialRunner"
       exit mouseUp
    end if
    if pButton is 3 and tName is "Order" then
+      set the foregroundColor of button "OrderMenu" of stack "SequentialRunner" to SQ.MenuInk()
       popup button "OrderMenu" of stack "SequentialRunner"
       exit mouseUp
    end if
