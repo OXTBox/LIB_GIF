@@ -3,6 +3,12 @@
 
     python3 -I python/small_gifs.py GIF_LOGS/GIF_HAND_12_11_2026-0002_TRIMMED
     python3 -I python/small_gifs.py --stills GIF_LOGS/GIF_SMALL_12_14_2026-0001     only the stills, for a log made before
+    python3 -I python/small_gifs.py --xray GIF_LOGS/GIF_SMALL_12_14_2026-0001       copies raylib can play (xRay, tube s1-12)
+
+--xray (15 Dec 2026): games_xray/<name>.gif beside games/, every picture whole (coalesced, disposal None). raylib's GIF
+reader (stb_image, in xt3d_LoadImageAnim) crashes the program on some of our optimized GIFs (two "restore to previous"
+pictures in a row: ISSUES 0061); a whole-picture GIF never asks it to restore anything. About 3 times the bytes; the
+small GIFs themselves are left as they are (the XT list plays them). The xRay GAMES list plays only these copies.
 
 A still (<name>.png beside <name>.gif) is the first good picture of the small GIF: the first as bright as 60 % of its
 brightest, so not the black one a game starts on. Menu lines show the still; only the lit line loads its GIF
@@ -64,6 +70,25 @@ def still(gif):
     if r.returncode or not os.path.exists(gif[:-4] + '.png'):
         return 'failed: ' + r.stderr.strip()
     return k
+
+
+def whole(src, dst):
+    """src -> dst with every picture whole (coalesced) and nothing to restore: what raylib's GIF reader takes safely"""
+    r = subprocess.run(['magick.exe', win(src), '-coalesce', '-set', 'dispose', 'None', win(dst)], capture_output=True, text=True)
+    if r.returncode or not os.path.exists(dst):
+        return 'failed: ' + (r.stderr.strip() or 'no file')
+    return ''
+
+
+def xray(out):
+    gifs = sorted(glob.glob(os.path.join(out, 'games', '*.gif')))
+    dst = os.path.join(out, 'games_xray')
+    os.makedirs(dst, exist_ok=True)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        got = list(pool.map(lambda g: whole(g, os.path.join(dst, os.path.basename(g))), gifs))
+    bad = [os.path.basename(g) for g, e in zip(gifs, got) if e]
+    size = sum(os.path.getsize(f) for f in glob.glob(os.path.join(dst, '*.gif')))
+    print('%d whole-picture GIFs in %s (%.1f MB); failed: %s' % (len(gifs) - len(bad), dst, size / 2**20, ', '.join(bad) or 'none'))
 
 
 def stills(out):
@@ -143,6 +168,8 @@ def page(out, src, rows, cmp_rows, failed):
 def main(a):
     if len(a) == 2 and a[0] == '--stills' and os.path.isdir(os.path.join(a[1], 'games')):
         return stills(os.path.abspath(a[1]))
+    if len(a) == 2 and a[0] == '--xray' and os.path.isdir(os.path.join(a[1], 'games')):
+        return xray(os.path.abspath(a[1]))
     if len(a) != 1 or not os.path.isdir(os.path.join(a[0], 'games')):
         sys.exit(__doc__)
     src = os.path.abspath(a[0])
