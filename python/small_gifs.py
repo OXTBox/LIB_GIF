@@ -3,9 +3,11 @@
 
     python3 -I python/small_gifs.py GIF_LOGS/GIF_HAND_12_11_2026-0002_TRIMMED
     python3 -I python/small_gifs.py --stills GIF_LOGS/GIF_SMALL_12_14_2026-0001     only the stills, for a log made before
-    python3 -I python/small_gifs.py --xray GIF_LOGS/GIF_SMALL_12_14_2026-0001       copies raylib can play (xRay, tube s1-12)
+    python3 -I python/small_gifs.py --xray GIF_LOGS/GIF_SMALL_12_14_2026-0001       copies raylib can play (xRay, tube s1-12);
+                                                                                     a new set makes them too
 
---xray (15 Dec 2026): games_xray/<name>.gif beside games/, every picture whole (coalesced, disposal None). raylib's GIF
+--xray (15 Dec 2026): games_xray/<name>.gif beside games/, every picture whole (coalesced, disposal None), and
+<name>.txt: each picture's time in ms, a line each (the bench plays at those times). raylib's GIF
 reader (stb_image, in xt3d_LoadImageAnim) crashes the program on some of our optimized GIFs (two "restore to previous"
 pictures in a row: ISSUES 0061); a whole-picture GIF never asks it to restore anything. About 3 times the bytes; the
 small GIFs themselves are left as they are (the XT list plays them). The xRay GAMES list plays only these copies.
@@ -77,6 +79,12 @@ def whole(src, dst):
     r = subprocess.run(['magick.exe', win(src), '-coalesce', '-set', 'dispose', 'None', win(dst)], capture_output=True, text=True)
     if r.returncode or not os.path.exists(dst):
         return 'failed: ' + (r.stderr.strip() or 'no file')
+    # <name>.txt beside it: each picture's time in ms, a line each (raylib gives the pictures, not their times; reading the
+    # GIF's bytes in xTalk with byteOffset closed the bench, 15 Dec). Under 2/100 s counts as 100 ms, as browsers do
+    r = subprocess.run(['magick.exe', 'identify', '-format', '%T\n', win(dst)], capture_output=True, text=True)
+    cs = [int(x) for x in r.stdout.split()]
+    with open(dst[:-4] + '.txt', 'w') as f:
+        f.write(''.join('%d\n' % (c * 10 if c >= 2 else 100) for c in cs))
     return ''
 
 
@@ -204,6 +212,7 @@ def main(a):
             cmp_rows.append((name, cells))
     page(out, src, rows, cmp_rows, failed)
     stills(out)
+    xray(out)      # the copies the xRay GAMES list plays (ISSUES 0061): a new set without them would play no GIF there
     after = hashes(games)
     if after != before:
         sys.exit('STOP: an original changed: ' + ', '.join(f for f in before if after.get(f) != before[f]))
