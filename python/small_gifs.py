@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""small_gifs: half-size (240 x 160) copies of a GIF log, and a page to judge them on (tube s1-09).
+
+    python3 -I python/small_gifs.py GIF_LOGS/GIF_HAND_12_11_2026-0002_TRIMMED
+
+Makes GIF_LOGS/GIF_SMALL_<MM_DD_YYYY>-NNNN: every GIF of the log's games/ folder in the chosen way (RECIPE), and for a few
+games (COMPARE) every way side by side with the original, so the owner can judge them. index.html is the page.
+The log is only read: its GIFs are hashed before and after, and the run stops if one changed.
+Every picture and its own time are kept (nothing is cut, no pictures a second are changed). Uses Windows ImageMagick 7
+(magick.exe on PATH), as the shrink of 3 Dec did.
+
+Why the widening: our games draw lines one pixel wide. Halving averages each line with the black beside it, and it
+comes out grey ("look awful", the owner on 11 Dec). Widening every line by one pixel first keeps it bright and whole.
+"""
+import concurrent.futures, datetime, glob, hashlib, html, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOGS = os.path.join(HERE, 'GIF_LOGS')
+
+# name, words for the page, ImageMagick steps between -coalesce and -layers Optimize
+WAYS = [
+    ('thin', 'lines widened a little (a plus shape), then halved', ['-morphology', 'Dilate', 'Diamond:1', '-resize', '50%', '+dither']),
+    ('thick', 'lines widened more (a square), then halved', ['-morphology', 'Dilate', 'Square:1', '-resize', '50%', '+dither']),
+    ('averaged', 'halved, every colour kept: thin lines go grey', ['-resize', '50%', '+dither']),
+    ('every_second', 'every second pixel kept: sharp, but lines break', ['-sample', '50%']),
+    ('old_11_dec', 'the shrink of 11 Dec you found awful, for comparison (64 colours)',
+     ['-resize', '50%', '-fuzz', '3%', '+dither', '-colors', '64']),
+]
+RECIPE = 'thin'
+COMPARE = ['TrenchRun', 'DeadDays', 'GridSprint', 'DotMaze', 'BigBallOfVectors', 'BatDuel']
+
+
+def win(p):
+    return subprocess.run(['wslpath', '-w', p], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def shrink(src, dst, steps):
+    r = subprocess.run(['magick.exe', win(src), '-coalesce'] + steps + ['-layers', 'Optimize', win(dst)],
+                       capture_output=True, text=True)
+    if r.returncode or not os.path.exists(dst):
+        return 'failed: ' + (r.stderr.strip() or 'no file')
+    return ''
+
+
+def size_of(gif):
+    r = subprocess.run(['magick.exe', 'identify', '-format', '%W %H\n', win(gif)], capture_output=True, text=True)
+    return r.stdout.split('\n')[0].split() or ['?', '?']
+
+
+def hashes(folder):
+    return {f: hashlib.sha1(open(f, 'rb').read()).hexdigest() for f in sorted(glob.glob(os.path.join(folder, '*.gif')))}
+
+
+def new_folder():
+    stamp = datetime.date.today().strftime('%m_%d_%Y')
+    n = 1
+    while os.path.exists(os.path.join(LOGS, 'GIF_SMALL_%s-%04d' % (stamp, n))):
+        n += 1
+    out = os.path.join(LOGS, 'GIF_SMALL_%s-%04d' % (stamp, n))
+    os.makedirs(os.path.join(out, 'games'))
+    os.makedirs(os.path.join(out, 'compare'))
+    return out
+
+
+def kb(n):
+    return '%.0f KB' % (n / 1024)
+
+
+def page(out, src, rows, cmp_rows, failed):
+    ways = dict((w[0], w[1]) for w in WAYS)
+    rel_src = os.path.relpath(src, out).replace(os.sep, '/')
+    tot0 = sum(r['old'] for r in rows)
+    tot1 = sum(r['new'] for r in rows if r['new'])
+    bigger = [r['name'] for r in rows if r['new'] and r['new'] >= r['old']]
+    H = ['<!DOCTYPE html><html><head><meta charset="utf-8"><title>Small GIFs of our games: for you to judge</title><style>'
+         'body{background:#111;color:#ddd;font:14px Segoe UI,sans-serif;margin:16px}h1,h2{color:#8cf}'
+         '.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;margin-bottom:22px}'
+         '.c{background:#000;border:1px solid #333;padding:5px}.c img{display:block;image-rendering:auto}'
+         '.n{font-weight:bold;margin:3px 0}.s{color:#aaa;font-size:12px;max-width:240px}.pick{border-color:#8cf}'
+         '.g{display:flex;flex-wrap:wrap;gap:8px}.warn{color:#fc6}</style></head><body>',
+         '<h1>Small GIFs of our games: for you to judge (tube s1-09)</h1>',
+         '<p>Half size (240 x 160) copies of your own recordings, <b>%s</b>, for menu screens with a picture beside each item '
+         '(s1-10) and the GAME LIST (s1-11). Shown at their true size, nothing stretched. Your originals are untouched '
+         '(checked before and after). Every picture and its own time are kept: nothing cut, same speed.</p>'
+         % html.escape(os.path.basename(src)),
+         '<h2>1. Five ways to halve, side by side</h2>',
+         '<p>Our games draw lines one pixel wide. Halving mixes each line with the black beside it, and it goes grey: that is '
+         'why the copies of 11 Dec looked awful. Widening every line a little first keeps it bright. '
+         'My guess is <b>%s</b> (blue frame); please say which looks best, or none.</p>' % html.escape(ways[RECIPE])]
+    for name, cells in cmp_rows:
+        H.append('<h3>%s</h3><div class="row">' % html.escape(name))
+        H.append('<div class="c"><div class="n">your original</div><img src="%s/games/%s.gif"><div class="s">%s</div></div>'
+                 % (rel_src, name, kb(cells['original'])))
+        for w, _, _ in WAYS:
+            b = cells.get(w)
+            H.append('<div class="c%s"><div class="n">%s</div>%s<div class="s">%s<br>%s</div></div>' % (
+                ' pick' if w == RECIPE else '', w.replace('_', ' '),
+                '<img src="compare/%s_%s.gif">' % (name, w) if b else '<p class="warn">failed</p>',
+                kb(b) if b else '', html.escape(ways[w])))
+        H.append('</div>')
+    H.append('<h2>2. Every game, the "%s" way</h2>' % RECIPE.replace('_', ' '))
+    H.append('<p>%d GIFs: %.1f MB of originals, %.1f MB small.%s%s</p>' % (
+        len(rows), tot0 / 2**20, tot1 / 2**20,
+        (' <span class="warn">Bigger in bytes than the original (softened lines have more colours to pack; a shared colour table saved little), though each picture is a quarter of the pixels: %s.</span>'
+         % html.escape(', '.join(bigger))) if bigger else '',
+        (' <span class="warn">Failed: %s.</span>' % html.escape(', '.join(failed))) if failed else ''))
+    H.append('<div class="g">')
+    for r in rows:
+        H.append('<div class="c"><div class="n">%s</div>%s<div class="s">%s (original %s)</div></div>' % (
+            html.escape(r['name']), '<img loading="lazy" src="games/%s.gif">' % r['name'] if r['new'] else
+            '<p class="warn">failed</p>', kb(r['new']) if r['new'] else '', kb(r['old'])))
+    H.append('</div></body></html>')
+    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write('\n'.join(H))
+
+
+def main(a):
+    if len(a) != 1 or not os.path.isdir(os.path.join(a[0], 'games')):
+        sys.exit(__doc__)
+    src = os.path.abspath(a[0])
+    games = os.path.join(src, 'games')
+    before = hashes(games)
+    out = new_folder()
+    jobs = {}
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        steps = dict((w[0], w[2]) for w in WAYS)
+        for f in before:
+            name = os.path.basename(f)[:-4]
+            jobs[('games', name)] = pool.submit(shrink, f, os.path.join(out, 'games', name + '.gif'), steps[RECIPE])
+        for name in COMPARE:
+            f = os.path.join(games, name + '.gif')
+            if os.path.exists(f):
+                for w, _, st in WAYS:
+                    jobs[(w, name)] = pool.submit(shrink, f, os.path.join(out, 'compare', '%s_%s.gif' % (name, w)), st)
+    failed = sorted('%s (%s)' % (n, k) for (k, n), j in jobs.items() if j.result())
+    rows = []
+    for f in before:
+        name = os.path.basename(f)[:-4]
+        g = os.path.join(out, 'games', name + '.gif')
+        rows.append({'name': name, 'old': os.path.getsize(f), 'new': os.path.getsize(g) if os.path.exists(g) else 0})
+    cmp_rows = []
+    for name in COMPARE:
+        f = os.path.join(games, name + '.gif')
+        if os.path.exists(f):
+            cells = {'original': os.path.getsize(f)}
+            for w, _, _ in WAYS:
+                g = os.path.join(out, 'compare', '%s_%s.gif' % (name, w))
+                cells[w] = os.path.getsize(g) if os.path.exists(g) else 0
+            cmp_rows.append((name, cells))
+    page(out, src, rows, cmp_rows, failed)
+    after = hashes(games)
+    if after != before:
+        sys.exit('STOP: an original changed: ' + ', '.join(f for f in before if after.get(f) != before[f]))
+    w, h = size_of(os.path.join(out, 'games', rows[0]['name'] + '.gif'))
+    print('%s: %d GIFs, %.1f MB -> %.1f MB, first one %sx%s; originals unchanged; failed: %s' % (
+        out, len(rows), sum(r['old'] for r in rows) / 2**20, sum(r['new'] for r in rows) / 2**20, w, h,
+        ', '.join(failed) or 'none'))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
