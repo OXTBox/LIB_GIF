@@ -2,6 +2,11 @@
 """small_gifs: half-size (240 x 160) copies of a GIF log, and a page to judge them on (tube s1-09).
 
     python3 -I python/small_gifs.py GIF_LOGS/GIF_HAND_12_11_2026-0002_TRIMMED
+    python3 -I python/small_gifs.py --stills GIF_LOGS/GIF_SMALL_12_14_2026-0001     only the stills, for a log made before
+
+A still (<name>.png beside <name>.gif) is the first good picture of the small GIF: the first as bright as 60 % of its
+brightest, so not the black one a game starts on. Menu lines show the still; only the lit line loads its GIF
+(s1-10: loading a small GIF unpacks every picture, 1 to 60 ms; a still costs about nothing).
 
 Makes GIF_LOGS/GIF_SMALL_<MM_DD_YYYY>-NNNN: every GIF of the log's games/ folder in the chosen way (RECIPE), and for a few
 games (COMPARE) every way side by side with the original, so the owner can judge them. index.html is the page.
@@ -26,7 +31,7 @@ WAYS = [
     ('old_11_dec', 'the shrink of 11 Dec you found awful, for comparison (64 colours)',
      ['-resize', '50%', '-fuzz', '3%', '+dither', '-colors', '64']),
 ]
-RECIPE = 'thin'
+RECIPE = 'thin'   # the owner's pick, 14 Dec: "the gifs you have look fine"
 COMPARE = ['TrenchRun', 'DeadDays', 'GridSprint', 'DotMaze', 'BigBallOfVectors', 'BatDuel']
 
 
@@ -45,6 +50,28 @@ def shrink(src, dst, steps):
 def size_of(gif):
     r = subprocess.run(['magick.exe', 'identify', '-format', '%W %H\n', win(gif)], capture_output=True, text=True)
     return r.stdout.split('\n')[0].split() or ['?', '?']
+
+
+def still(gif):
+    """<gif minus .gif>.png: its first good picture; the number of that picture, or an error"""
+    r = subprocess.run(['magick.exe', win(gif), '-coalesce', '-format', '%[fx:mean] ', 'info:'], capture_output=True, text=True)
+    means = [float(x) for x in r.stdout.split()]
+    if not means:
+        return 'failed: ' + r.stderr.strip()
+    k = next(i for i, m in enumerate(means) if m >= 0.6 * max(means))
+    cut = (['-delete', '%d--1' % (k + 1)] if k + 1 < len(means) else []) + (['-delete', '0-%d' % (k - 1)] if k else [])
+    r = subprocess.run(['magick.exe', win(gif), '-coalesce'] + cut + [win(gif[:-4] + '.png')], capture_output=True, text=True)
+    if r.returncode or not os.path.exists(gif[:-4] + '.png'):
+        return 'failed: ' + r.stderr.strip()
+    return k
+
+
+def stills(out):
+    gifs = sorted(glob.glob(os.path.join(out, 'games', '*.gif')))
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        got = list(pool.map(still, gifs))
+    bad = [os.path.basename(g) for g, k in zip(gifs, got) if not isinstance(k, int)]
+    print('%d stills in %s; failed: %s' % (len(gifs) - len(bad), os.path.join(out, 'games'), ', '.join(bad) or 'none'))
 
 
 def hashes(folder):
@@ -114,6 +141,8 @@ def page(out, src, rows, cmp_rows, failed):
 
 
 def main(a):
+    if len(a) == 2 and a[0] == '--stills' and os.path.isdir(os.path.join(a[1], 'games')):
+        return stills(os.path.abspath(a[1]))
     if len(a) != 1 or not os.path.isdir(os.path.join(a[0], 'games')):
         sys.exit(__doc__)
     src = os.path.abspath(a[0])
@@ -147,6 +176,7 @@ def main(a):
                 cells[w] = os.path.getsize(g) if os.path.exists(g) else 0
             cmp_rows.append((name, cells))
     page(out, src, rows, cmp_rows, failed)
+    stills(out)
     after = hashes(games)
     if after != before:
         sys.exit('STOP: an original changed: ' + ', '.join(f for f in before if after.get(f) != before[f]))
