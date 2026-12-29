@@ -5,6 +5,12 @@
     python3 -I python/small_gifs.py --stills GIF_LOGS/GIF_SMALL_12_14_2026-0001     only the stills, for a log made before
     python3 -I python/small_gifs.py --xray GIF_LOGS/GIF_SMALL_12_14_2026-0001       copies raylib can play (xRay, tube s1-12);
                                                                                      a new set makes them too
+    python3 -I python/small_gifs.py --nodither_64_12fps some.gif [more.gif ...]      full size, fewer bytes
+
+--nodither_64_12fps (29 Dec 2026): for single files, not a log. <name>_nodither_64_12fps.gif beside each source: same width and
+height and length, 64 colours, no dithering, at most 12.5 pictures a second (a slower one keeps its own rate). The source is
+only read; a copy that is already there is not written over. Takes a video too (.mkv, .mp4), and that is the better source:
+the dithering in a GIF is already in its pictures. Uses ffmpeg (on PATH, or XTALK_FFMPEG).
 
 --xray (15 Dec 2026): games_xray/<name>.gif beside games/, every picture whole (coalesced, disposal None), and
 <name>.txt: each picture's time in ms, a line each (the bench plays at those times). raylib's GIF
@@ -25,7 +31,7 @@ Every picture and its own time are kept (nothing is cut, no pictures a second ar
 Why the widening: our games draw lines one pixel wide. Halving averages each line with the black beside it, and it
 comes out grey ("look awful", the owner on 11 Dec). Widening every line by one pixel first keeps it bright and whole.
 """
-import concurrent.futures, datetime, glob, hashlib, html, os, subprocess, sys
+import concurrent.futures, datetime, glob, hashlib, html, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGS = os.path.join(HERE, 'GIF_LOGS')
@@ -53,6 +59,44 @@ def shrink(src, dst, steps):
     if r.returncode or not os.path.exists(dst):
         return 'failed: ' + (r.stderr.strip() or 'no file')
     return ''
+
+
+def full_size(src):
+    """src (a GIF or a video) -> <name>_nodither_64_12fps.gif beside it; (the new file, '') or (None, why not)"""
+    dst = os.path.splitext(src)[0] + '_nodither_64_12fps.gif'
+    if not os.path.isfile(src):
+        return None, 'no such file'
+    if os.path.exists(dst):
+        return None, 'already there: ' + dst
+    ff = os.environ.get('XTALK_FFMPEG') or shutil.which('ffmpeg.exe') or shutil.which('ffmpeg')
+    if not ff:
+        return None, 'no ffmpeg found: put one on the PATH, or XTALK_FFMPEG=/path/to/ffmpeg(.exe)'
+    path = win if ff.lower().endswith('.exe') else str
+    run = dict(capture_output=True, text=True, errors='replace', stdin=subprocess.DEVNULL)
+    m = re.search(r'Video:.*?([\d.]+) fps', subprocess.run([ff, '-hide_banner', '-i', path(src)], **run).stderr)
+    rate = 'fps=12.5,' if not m or float(m.group(1)) > 12.5 else ''
+    r = subprocess.run([ff, '-loglevel', 'error', '-n', '-i', path(src), '-filter_complex',
+                        rate + 'split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];'
+                        '[b][p]paletteuse=dither=none:diff_mode=rectangle', path(dst)], **run)
+    if r.returncode or not os.path.exists(dst):
+        if os.path.exists(dst):
+            os.remove(dst)       # a broken half of a file, made just now
+        return None, 'failed: ' + (r.stderr.strip() or 'no file')
+    return dst, ''
+
+
+def full_sizes(files):
+    bad = 0
+    for f in files:
+        dst, why = full_size(os.path.abspath(f))
+        if why:
+            bad += 1
+            print('%s: %s' % (f, why))
+            continue
+        old, new = os.path.getsize(f), os.path.getsize(dst)
+        print('%s: %s -> %s (%.0f %% %s)' % (dst, kb(old), kb(new), abs(100 - 100 * new / old), 'smaller' if new <= old else 'BIGGER'))
+    if bad:
+        sys.exit(1)
 
 
 def size_of(gif):
@@ -174,6 +218,8 @@ def page(out, src, rows, cmp_rows, failed):
 
 
 def main(a):
+    if len(a) > 1 and a[0] == '--nodither_64_12fps':
+        return full_sizes(a[1:])
     if len(a) == 2 and a[0] == '--stills' and os.path.isdir(os.path.join(a[1], 'games')):
         return stills(os.path.abspath(a[1]))
     if len(a) == 2 and a[0] == '--xray' and os.path.isdir(os.path.join(a[1], 'games')):
