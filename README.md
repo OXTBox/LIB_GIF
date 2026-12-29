@@ -26,6 +26,8 @@ short GIF, with a page to look at them all.
 - `python/gif_log.py`     the GIF Log maker (moved here from xtalk_py's tools/gif_gallery.py)
 - `python/hand_gallery.py` a gallery page from a Sequential Runner log (the owner's own recordings); `--trim` cuts
                          the warm-up before the first key or click without compressing again
+- `python/small_gifs.py`  half-size copies of a whole log, with a page to judge them on; `--nodither_64_12fps some.gif` makes a
+                         full-size copy of one GIF or video in fewer bytes (64 colours, no dithering, 12.5 pictures a second)
 - `tags/hand_names.txt`   recordings that show another game than their file name says
 - `settings/`             one settings file a gallery: which lists, seconds, frames a second, width, the play
                          (`game_play: replay` + `runs:` = the owner's own key presses from a Sequential Runner log)
